@@ -8,7 +8,7 @@ import sys
 import tempfile
 
 import pressure
-from project import BUILD, ROOT
+from paths import BUILD, ROOT
 from toolchain import CLANG, build_compiler
 
 CASES = ROOT / "tests/cases"

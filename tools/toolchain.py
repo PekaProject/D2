@@ -8,8 +8,8 @@ import shutil
 import subprocess
 import sys
 
-from project import BUILD, DEMO, ROOT, check_frames
-from screen import write_png
+from paths import BUILD, DEMO, ROOT
+from screen import check_frames, write_png
 
 NATIVE_BUILD = BUILD / "compiler"
 D2CC = NATIVE_BUILD / "bin" / ("d2cc.exe" if os.name == "nt" else "d2cc")
