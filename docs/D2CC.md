@@ -7,18 +7,18 @@
 Для сборки нужны CMake 3.20 или новее, компилятор C++17 и LLVM 21 или новее. Установите заголовки и библиотеки LLVM, включая Core, IRReader, Linker, TransformUtils и BitWriter. Для сборки libc и исходников C нужен Clang. Выбирайте ту же основную версию, что и у LLVM, чтобы избежать несовместимости инструкций и формата bitcode.
 
 - `CLANG` задаёт путь к Clang. По умолчанию d2cc ищет `clang` в `PATH`
-- `LLVM_DIR` задаёт каталог с `LLVMConfig.cmake`. Команда `task setup` также ищет его в `.local/llvm/lib/cmake/llvm`, каталогах Homebrew для `llvm@21` и `llvm` и стандартных путях CMake
+- `LLVM_DIR` задаёт каталог с `LLVMConfig.cmake`. Команда `task d2:build` также ищет его в `.local/llvm/lib/cmake/llvm`, каталогах Homebrew для `llvm@21` и `llvm` и стандартных путях CMake
 
 Из корня репозитория запустите
 
 ```sh
-task setup
-task cc -- --version
-task cc -- examples/hello.c -o build/hello.d2 --listing build/hello.txt --ir build/hello.ll
-task run -- build/hello.d2
+task d2:build
+task d2:compile -- --version
+task d2:compile -- examples/hello.c -o build/hello.d2 --listing build/hello.txt --ir build/hello.ll
+task d2:run -- build/hello.d2
 ```
 
-Пример выводит `Hello from D2IR!` и возвращает 42. Команда `task cc` использует [SDK для Peka Computer и PekOS](LIBC.md). Для хоста со своими портами выберите `task d2:cc` или `task d2:lua`. Команда `task d2:sdk` устанавливает базовый комплект в `build/d2-sdk/`.
+Пример выводит `Hello from D2IR!` и возвращает 42. Команда `task d2:compile` использует [SDK для Peka Computer и PekOS](LIBC.md). Для хоста со своими портами выберите `task d2:cc` или `task d2:lua`. Команда `task d2:sdk` устанавливает базовый комплект в `build/d2-sdk/`.
 
 ### Сборка без Task
 
@@ -41,10 +41,10 @@ luajit examples/d2/host.lua build/guest.d2
 В одной команде можно указать исходники C, текстовый LLVM IR (`.ll`) и LLVM bitcode (`.bc`). Для C доступны `-I`, `-D`, `-U`, `--clang` и уровни оптимизации от `-O0` до `-O3`. По умолчанию выбран `-O1`. Векторизация, разворачивание циклов и слияние умножения со сложением в Clang отключены.
 
 ```sh
-task cc -- -c examples/title.c -o build/title.bc
-task cc -- -c examples/boot.c -o build/boot.bc
-task cc -- build/boot.bc build/title.bc -o build/boot-linked.d2 --listing build/boot-linked.txt
-task cc -- examples/boot.c build/title.bc -o build/boot-mixed.d2
+task d2:compile -- -c examples/title.c -o build/title.bc
+task d2:compile -- -c examples/boot.c -o build/boot.bc
+task d2:compile -- build/boot.bc build/title.bc -o build/boot-linked.d2 --listing build/boot-linked.txt
+task d2:compile -- examples/boot.c build/title.bc -o build/boot-mixed.d2
 ```
 
 - `-c` сохраняет одну единицу трансляции в LLVM bitcode. Функция `main` и определения внешних функций потребуются на этапе сборки `.d2`. Для `.ll` и `.bc` Clang не запускается
