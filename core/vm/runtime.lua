@@ -175,7 +175,16 @@ local function transfer(cpu,ins,r,fuel)
 end
 
 -- Выходы из ускоренного кода происходят только с полностью сохранёнными регистрами.
-local function execute(self,grant,partial)
+-- При частой смене функций LuaJIT строит отдельные трассы диспетчера
+-- для множества сочетаний вызывающего и вызываемого блока. В режиме
+-- separate граница вызова остаётся в интерпретаторе. Сами блоки по-прежнему
+-- могут компилироваться. Настройки LuaJIT всего процесса не меняются.
+local function invoke(f,r,memory,size,pc,fuel,ok,owner)
+    return f.fast(f,r,memory,size,pc,fuel,ok,owner)
+end
+if jit and jit.off then jit.off(invoke) end
+
+local function execute(self,grant,partial,separate)
     assert(bounded(grant,0,limits.grant), "Неверный бюджет")
     if self.status=="halt" or self.status=="fault" or self.status=="wait" or grant==0 then
         return self.status,0,self.value
@@ -190,7 +199,7 @@ local function execute(self,grant,partial)
         if partial and fuel<grant and f.start[pc] and fuel<=f.finish[pc]-pc then break end
         -- При возобновлении move/fill нельзя повторить уже записанную часть
         if self.progress==0 and f.fast and f.start[pc] and f.finish[pc]-pc < fuel then
-            pc,fuel,action = f.fast(f,r,memory,size,pc,fuel,self.depth<self.limit,self.owner)
+            pc,fuel,action = (separate and invoke or f.fast)(f,r,memory,size,pc,fuel,self.depth<self.limit,self.owner)
         else
             pc,fuel,action = interpret(f,r,memory,size,pc,fuel)
         end
@@ -252,8 +261,8 @@ end
 
 -- Возвращаем остаток кванта перед целым блоком. Если не помещается даже
 -- первый блок, выполняем его по инструкциям, чтобы не застрять на месте
-function CPU:slice(grant)
-    return execute(self,grant,true)
+function CPU:slice(grant,separate)
+    return execute(self,grant,true,separate)
 end
 
 function CPU:snapshot()

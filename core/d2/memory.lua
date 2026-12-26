@@ -25,4 +25,9 @@ local function write(owner,address,data)
     ffi.copy(owner.bytes+address,data,#data)
 end
 
-return {allocate=allocate,read=read,write=write}
+-- Необязательное представление выровненных 32-битных слов и индекс начала.
+local function words(owner)
+    if ffi.abi("le") then return ffi.cast("int32_t*",owner.bytes),0 end
+end
+
+return {allocate=allocate,read=read,write=write,words=words}
