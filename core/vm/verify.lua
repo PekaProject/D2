@@ -70,11 +70,9 @@ local function check(ins, f, funcs, pc)
     if isa.actions[op] or op == "jmp" or form:sub(3) == "p" then
         f.start[pc+1] = true
     end
-    -- Сохраняем только проверенные числа и код операции.
-    return {op,a,b,c,ins[5]}
 end
 
-function V.program(input,checkpoint)
+function V.program(input,checkpoint,decoded)
     local num = size(input,1,limits.functions)
     local funcs, total = {},0
     for i=1,num do
@@ -90,14 +88,16 @@ function V.program(input,checkpoint)
         assert(total <= limits.total, "Программа слишком велика")
         if checkpoint then checkpoint("header") end
         funcs[i] = {n=#types,types=types,params=src.params,result=src.result,len=len,
-            signature=src.result..types:sub(1,src.params),code={},start={[1]=true},blocks={},finish={}}
+            signature=src.result..types:sub(1,src.params),code=decoded and src.code or {},
+            start={[1]=true},blocks={},finish={}}
     end
     local rounds=0
     for i,f in ipairs(funcs) do
         for pc=1,f.len do
-            local ok, ins = pcall(check,input[i].code[pc],f,funcs,pc)
-            if not ok then error("Функция "..i..", команда "..pc..". "..ins,0) end
-            f.code[pc] = ins
+            local ins=input[i].code[pc]
+            local ok, err = pcall(check,ins,f,funcs,pc)
+            if not ok then error("Функция "..i..", команда "..pc..". "..err,0) end
+            if not decoded then f.code[pc]={ins[1],ins[2],ins[3],ins[4],ins[5]} end
             if ins[1]=="fround" or ins[1]=="fvalue" then rounds=rounds+1 end
             if checkpoint and pc%64==0 then checkpoint("verify") end
         end

@@ -17,7 +17,8 @@ local function build(memory,program,mode,checkpoint)
     local header={entry=1,ram=1,data=""}
     local binary=type(program)=="string" and program or nil
     if binary then program,header=codec.decode(binary,checkpoint) end
-    local funcs,rounds = verify.program(program,checkpoint)
+    -- Только декодер создаёт таблицы, на которые у вызывающего нет ссылок.
+    local funcs,rounds = verify.program(program,checkpoint,binary~=nil)
     local info = {compact=rounds>=1024 and #funcs>=512,selective=0,instructions=0,blocks=0,bytes=0,batches=0,loops=0,inlined=0,bulk=0,parts=0,fallback=0}
     for _,f in ipairs(funcs) do
         info.instructions = info.instructions + f.len

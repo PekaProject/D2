@@ -81,6 +81,11 @@ local function decode(bytes,checkpoint)
         return float.join(lo,hi)
     end
     local get={p=word,f=word,k=function() return bit.tobit(uint()) end,n=double}
+    local function operand(form,index)
+        if index>#form then return nil end
+        local read=get[form:sub(index,index)] or byte
+        return read()
+    end
     local functions,total={},0
     local count=word()
     local entry=word()
@@ -106,13 +111,10 @@ local function decode(bytes,checkpoint)
             local first=ids[op]>isa.lastV3 and 4 or ids[op]>isa.lastV2 and 3 or 2
             assert(version>=first,"Слишком ранняя версия D2IR для "..op)
             if first>needed then needed=first end
-            local schema=isa.schema[op]
-            local ins={op}
-            for j=1,#schema do
-                local read=get[schema:sub(j,j)] or byte
-                ins[j+1]=read()
-            end
-            code[pc]=ins
+            local form=isa.schema[op]
+            local a,b=operand(form,1),operand(form,2)
+            local c,d=operand(form,3),operand(form,4)
+            code[pc]={op,a,b,c,d}
             if checkpoint and pc%64==0 then checkpoint("decode") end
         end
     end
