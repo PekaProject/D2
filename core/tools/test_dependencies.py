@@ -18,7 +18,7 @@ def imports(path):
 
 
 def check_tools():
-    files = {path.stem: path for path in (ROOT / "tools").glob("*.py")}
+    files = {path.stem: path for path in (ROOT / "core/tools").glob("*.py")}
     graph = {name: set(imports(path)) & files.keys() for name, path in files.items()}
     try:
         TopologicalSorter(graph).prepare()
@@ -43,5 +43,4 @@ def check_lua(folder, prefixes):
 if __name__ == "__main__":
     check_tools()
     check_lua("core/vm", ("vm.",))
-    check_lua("computer/machine", ("vm.", "machine."))
-    print("Проверены импорты инструментов, D2 VM и Peka Computer")
+    print("Проверены импорты инструментов и D2 VM")

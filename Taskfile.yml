@@ -1,0 +1,39 @@
+version: '3'
+vars:
+  PYTHON: '{{if eq OS "windows"}}python{{else}}python3{{end}}'
+env:
+  PYTHONIOENCODING: utf-8
+  PYTHONDONTWRITEBYTECODE: '1'
+tasks:
+  default:
+    cmds: [task --list]
+  build:
+    desc: Собрать компилятор d2cc
+    cmds:
+      - '{{.PYTHON}} -B core/tools/toolchain.py setup'
+  cc:
+    desc: Собрать программу C, LLVM IR или bitcode в D2IR
+    cmds:
+      - '{{.PYTHON}} -B core/tools/toolchain.py d2-cc {{.CLI_ARGS}}'
+  lua:
+    desc: Собрать Lua и привязки на C в один образ
+    cmds:
+      - '{{.PYTHON}} -B core/tools/toolchain.py d2-lua {{.CLI_ARGS}}'
+  sdk:
+    desc: Установить компилятор и SDK в build/d2-sdk
+    cmds:
+      - '{{.PYTHON}} -B core/tools/toolchain.py d2-sdk'
+  test:
+    desc: Сверить арифметику и исполнители
+    cmds:
+      - '{{.PYTHON}} -B core/tools/test_dependencies.py'
+      - '{{.PYTHON}} -B core/tools/vectors.py {{.CLI_ARGS}}'
+  test:cc:
+    desc: Собрать и выполнить гостя на C
+    cmds:
+      - '{{.PYTHON}} -B core/tools/toolchain.py d2-cc examples/d2/guest.c -o build/guest.d2'
+      - 'luajit examples/d2/host.lua build/guest.d2'
+  package:
+    desc: Собрать архивы Runtime и SDK
+    cmds:
+      - '{{.PYTHON}} -B core/tools/package_d2.py'

@@ -1,24 +1,23 @@
 # d2cc
 
-Компилятор C для D2. Clang разбирает исходники, а `d2_backend` переводит LLVM IR в [D2IR](D2IR.md). Если вы пишете программу в самой игре, используйте [CC с диска Dev](DEVELOPMENT.md). Оба компилятора выпускают `.d2`, но объектные файлы у них разные.
+Компилятор C для D2. Clang разбирает исходники, а `d2_backend` переводит LLVM IR в [D2IR](D2IR.md). Если вы пишете программу в самой игре, используйте [CC с диска Dev](https://github.com/PekaProject/PekOS/blob/main/docs/DEVELOPMENT.md). Оба компилятора выпускают `.d2`, но объектные файлы у них разные.
 
 ## Сборка
 
 Для сборки нужны CMake 3.20 или новее, компилятор C++17 и LLVM 21 или новее. Установите заголовки и библиотеки LLVM, включая Core, IRReader, Linker, TransformUtils и BitWriter. Для сборки libc и исходников C нужен Clang. Выбирайте ту же основную версию, что и у LLVM, чтобы избежать несовместимости инструкций и формата bitcode.
 
 - `CLANG` задаёт путь к Clang. По умолчанию d2cc ищет `clang` в `PATH`
-- `LLVM_DIR` задаёт каталог с `LLVMConfig.cmake`. Команда `task d2:build` также ищет его в `.local/llvm/lib/cmake/llvm`, каталогах Homebrew для `llvm@21` и `llvm` и стандартных путях CMake
+- `LLVM_DIR` задаёт каталог с `LLVMConfig.cmake`. Команда `task build` также ищет его в `.local/llvm/lib/cmake/llvm`, каталогах Homebrew для `llvm@21` и `llvm` и стандартных путях CMake
 
 Из корня репозитория запустите
 
 ```sh
-task d2:build
-task d2:compile -- --version
-task d2:compile -- examples/hello.c -o build/hello.d2 --listing build/hello.txt --ir build/hello.ll
-task d2:run -- build/hello.d2
+task build
+task cc -- examples/d2/guest.c -o build/guest.d2 --listing build/guest.txt --ir build/guest.ll
+luajit examples/d2/host.lua build/guest.d2
 ```
 
-Пример выводит `Hello from D2IR!` и возвращает 42. Команда `task d2:compile` использует [SDK для Peka Computer и PekOS](LIBC.md). Для хоста со своими портами выберите `task d2:cc` или `task d2:lua`. Команда `task d2:sdk` устанавливает базовый комплект в `build/d2-sdk/`.
+Пример получает данные через два порта. Заголовки для ПК и файловая библиотека входят в [SDK PekOS](https://github.com/PekaProject/PekOS/blob/main/docs/LIBC.md).
 
 ### Сборка без Task
 
@@ -32,7 +31,7 @@ build/d2-sdk/bin/d2cc examples/d2/guest.c -o build/guest.d2
 luajit examples/d2/host.lua build/guest.d2
 ```
 
-На Windows файл называется `d2cc.exe`. CMake помещает исполняемый файл в `bin/`, а `d2_vm.h`, `include/`, `libc.bc` и `libc-int.bc` в соседний каталог `sdk/`. Другой путь можно передать как `--sdk каталог`. При сборке C драйвер задаёт `__D2CC__=1`. Если подготавливаете LLVM IR сами, укажите такой же макрос для [резервирования буферов](ABI.md#память) в SDK компьютера.
+На Windows файл называется `d2cc.exe`. CMake помещает исполняемый файл в `bin/`, а `d2_vm.h`, `include/`, `libc.bc` и `libc-int.bc` в соседний каталог `sdk/`. Другой путь можно передать как `--sdk каталог`. При сборке C драйвер задаёт `__D2CC__=1`. Если подготавливаете LLVM IR сами, укажите такой же макрос для [резервирования буферов](https://github.com/PekaProject/Computer/blob/main/docs/ABI.md#память) в SDK компьютера.
 
 Параметр CMake `D2_SDK_EXTENSIONS` задаёт дополнительные каталоги с заголовками и реализацией ввода-вывода. Установка всегда содержит базовый SDK. Набор внешних динамических библиотек зависит от конфигурации LLVM. Clang устанавливается отдельно.
 
@@ -41,10 +40,8 @@ luajit examples/d2/host.lua build/guest.d2
 В одной команде можно указать исходники C, текстовый LLVM IR (`.ll`) и LLVM bitcode (`.bc`). Для C доступны `-I`, `-D`, `-U`, `--clang` и уровни оптимизации от `-O0` до `-O3`. По умолчанию выбран `-O1`. Векторизация, разворачивание циклов и слияние умножения со сложением в Clang отключены.
 
 ```sh
-task d2:compile -- -c examples/title.c -o build/title.bc
-task d2:compile -- -c examples/boot.c -o build/boot.bc
-task d2:compile -- build/boot.bc build/title.bc -o build/boot-linked.d2 --listing build/boot-linked.txt
-task d2:compile -- examples/boot.c build/title.bc -o build/boot-mixed.d2
+task cc -- -c examples/d2/guest.c -o build/guest.bc
+task cc -- build/guest.bc -o build/guest.d2 --listing build/guest.txt
 ```
 
 - `-c` сохраняет одну единицу трансляции в LLVM bitcode. Функция `main` и определения внешних функций потребуются на этапе сборки `.d2`. Для `.ll` и `.bc` Clang не запускается
@@ -52,12 +49,12 @@ task d2:compile -- examples/boot.c build/title.bc -o build/boot-mixed.d2
 - `--listing` выводит функции, типы регистров, команды и доступные позиции исходного кода. У внешнего LLVM IR отладочные метаданные могут отсутствовать
 - В конце связывания d2cc подключает необходимые определения из `libc.bc` выбранного SDK. Чтобы использовать только переданные модули, укажите `-nostdlib`
 - `-fcommon`, `-fwrapv`, `-fno-strict-aliasing` и `-Wno-error=implicit-int` передаются в Clang по явному запросу. `-ffile-prefix-map=откуда=куда` позволяет убрать абсолютный путь из `__FILE__` и отладочных данных
-- `--ram` задаёт объём ОЗУ гостя в байтах, `--stack` - резерв стека C. Модель памяти и поддерживаемые конструкции C перечислены в [ABI.md](ABI.md)
+- `--ram` задаёт объём ОЗУ гостя в байтах, `--stack` - резерв стека C. Модель памяти и поддерживаемые конструкции C перечислены в [ABI.md](https://github.com/PekaProject/Computer/blob/main/docs/ABI.md)
 - Драйвер проверяет пересечение входных и выходных путей. Каждый выходной файл заменяется после записи временного файла. Сбой перевода сохраняет прежний `.d2`
 
 ## Размер программ
 
-Для утилит с целочисленным и строковым выводом можно указать `--no-printf-float`. d2cc подключит `libc-int.bc` без вещественных форматов `printf`. Это экономит место на дискете и сохраняет арифметику `float` и `double`. При сборке [внутри PekOS](../tools/dev_sources.py) тот же вариант библиотеки собирается с `D2_NO_PRINTF_FLOAT`.
+Для утилит с целочисленным и строковым выводом можно указать `--no-printf-float`. d2cc подключит `libc-int.bc` без вещественных форматов `printf`. Это экономит место на дискете и сохраняет арифметику `float` и `double`. При сборке [внутри PekOS](https://github.com/PekaProject/PekOS/blob/main/system/tools/dev_sources.py) тот же вариант библиотеки собирается с `D2_NO_PRINTF_FLOAT`.
 
 ## Устройство генератора
 
