@@ -38,6 +38,14 @@ local state, used, value = cpu:run(4096)
 
 The host defines the ports. Use `cpu:read(address, size)` and `cpu:write(address, data)` to exchange data. Check each request and its permissions before calling an external API. Budget host work separately.
 
+## Inspecting a guest
+
+At a yield, `require("vm.debugger").inspect(cpu)` returns the register stack, current instruction and status. The parent frames show the call site and the return address. Use `cpu:read(offset, size)` for a range or `cpu:snapshot()` for all guest RAM and registers. A grant of one advances one budget unit. A large `move` or `fill` may stop partway through.
+
+Build with `--listing program.lst`. Parse the file with `debugger.listing(text)` and pass the result to `debugger.check(image, map, digest)` with the lowercase SHA-256 of the .d2 file. Pass the checked map to `debugger.inspect(cpu, map)` for names and source positions.
+
+To profile a single CPU, create `local p = require("vm.profiler").new(false)`. Call `p:begin(cpu, budget)` to get the next grant, run it, then call `p:finish(cpu, elapsed_ms)`. Read `p:report(map)` at the end. Use `new(true)` to count work per function exactly. This shortens execution slices and changes timing.
+
 ## Memory and scheduling
 
 `new()` uses LuaJIT FFI by default. To run without FFI, supply an adapter to `new(memory)`.

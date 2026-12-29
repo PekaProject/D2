@@ -1,6 +1,7 @@
 #include "d2cc/backend.hpp"
 
 #include <llvm/ADT/DenseSet.h>
+#include <llvm/ADT/StringExtras.h>
 #include <llvm/Bitcode/BitcodeWriter.h>
 #include <llvm/Config/llvm-config.h>
 #include <llvm/IR/DiagnosticInfo.h>
@@ -15,6 +16,7 @@
 #include <llvm/Support/FileUtilities.h>
 #include <llvm/Support/InitLLVM.h>
 #include <llvm/Support/Program.h>
+#include <llvm/Support/SHA256.h>
 #include <llvm/Support/SourceMgr.h>
 
 #include <charconv>
@@ -403,8 +405,11 @@ int main(int argc, char **argv) {
       return 0;
     }
     auto result = d2cc::compile(*module, d.options);
-    if (!d.listing.empty())
-      writeFile(d.listing, result.listing);
+    if (!d.listing.empty()) {
+      auto digest = llvm::SHA256::hash(result.bytes);
+      writeFile(d.listing, "# D2IR sha256 " + llvm::toHex(digest, true) + "\n" +
+                               result.listing);
+    }
     writeFile(d.output, {reinterpret_cast<const char *>(result.bytes.data()),
                          result.bytes.size()});
     std::cout << d.output << "   " << result.bytes.size() << " байт   функций "

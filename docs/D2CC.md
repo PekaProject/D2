@@ -48,7 +48,7 @@ task cc -- build/guest.bc -o build/guest.d2 --listing build/guest.txt
 | --- | --- |
 | `-c` | Write one translation unit as bitcode. Only the final link needs `main` and external definitions. The driver reads `.ll` and `.bc` directly |
 | `--ir` | Save linked LLVM IR before lowering, even if D2IR translation fails |
-| `--listing` | List functions, register types, instructions and source locations when the input contains debug metadata |
+| `--listing` | Write the SHA-256 of the .d2 file, functions, register types, instructions and available source locations. Use the same name with a .lst extension for automatic lookup in Standalone |
 | `-nostdlib` | Skip the final import of required definitions from the selected SDK's `libc.bc` |
 | `--ram`, `--stack` | Set guest RAM and reserved C stack space in bytes |
 | `--no-printf-float` | Link `libc-int.bc` to save space if `printf` only needs text and integers. Float and double arithmetic still work |

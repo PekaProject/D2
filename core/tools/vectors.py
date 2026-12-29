@@ -95,7 +95,7 @@ def fixtures(path, suites):
 
 
 if __name__ == "__main__":
-    suites = sys.argv[1:] or ["isa", "float", "limits", "fuzz"]
+    suites = sys.argv[1:] or ["isa", "float", "limits", "fuzz", "debugger"]
     BUILD.mkdir(exist_ok=True)
     fixtures(BUILD, suites)
     subprocess.run([os.environ.get("LUAJIT", "luajit"), "core/tests/run.lua", *suites],
