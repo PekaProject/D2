@@ -1,15 +1,17 @@
 # d2cc
 
-Компилятор C для D2. Clang разбирает исходники, а `d2_backend` переводит LLVM IR в [D2IR](D2IR.md). Если вы пишете программу в самой игре, используйте [CC с диска Dev](https://github.com/PekaProject/PekOS/blob/main/docs/DEVELOPMENT.md). Оба компилятора выпускают `.d2`, но объектные файлы у них разные.
+English · [Русский](ru/D2CC.md)
 
-## Сборка
+d2cc compiles C to [D2IR](D2IR.md). Clang reads the source. The `d2_backend` library takes over at LLVM IR, so you can also supply your own modules.
 
-Для сборки нужны CMake 3.20 или новее, компилятор C++17 и LLVM 21 или новее. Установите заголовки и библиотеки LLVM, включая Core, IRReader, Linker, TransformUtils и BitWriter. Для сборки libc и исходников C нужен Clang. Выбирайте ту же основную версию, что и у LLVM, чтобы избежать несовместимости инструкций и формата bitcode.
+## Building the compiler
 
-- `CLANG` задаёт путь к Clang. По умолчанию d2cc ищет `clang` в `PATH`
-- `LLVM_DIR` задаёт каталог с `LLVMConfig.cmake`. Команда `task build` также ищет его в `.local/llvm/lib/cmake/llvm`, каталогах Homebrew для `llvm@21` и `llvm` и стандартных путях CMake
+Use CMake 3.20+, a C++17 compiler and LLVM 21+ with headers and the Core, IRReader, Linker, TransformUtils and BitWriter libraries. Use the same major version of Clang for libc and your C files.
 
-Из корня репозитория запустите
+- Set `CLANG` if `clang` isn't on your `PATH`.
+- Set `LLVM_DIR` to the directory containing `LLVMConfig.cmake`. Task also checks `.local/llvm/lib/cmake/llvm`, the Homebrew installations of `llvm@21` and `llvm` and the CMake search path.
+
+From the repository root, build and run the [sensor example](../examples/d2/guest.c).
 
 ```sh
 task build
@@ -17,11 +19,9 @@ task cc -- examples/d2/guest.c -o build/guest.d2 --listing build/guest.txt --ir 
 luajit examples/d2/host.lua build/guest.d2
 ```
 
-Пример получает данные через два порта. Заголовки для ПК и файловая библиотека входят в [SDK PekOS](https://github.com/PekaProject/PekOS/blob/main/docs/LIBC.md).
+### Building without Task
 
-### Сборка без Task
-
-Эти команды работают в корне распакованного [D2 SDK](../core/compiler/README.md) и в репозитории.
+These commands work in the repository or the unpacked [D2 SDK](../core/compiler/README.md).
 
 ```sh
 cmake -S core/compiler -B build/native -DCMAKE_BUILD_TYPE=Release
@@ -31,56 +31,59 @@ build/d2-sdk/bin/d2cc examples/d2/guest.c -o build/guest.d2
 luajit examples/d2/host.lua build/guest.d2
 ```
 
-На Windows файл называется `d2cc.exe`. CMake помещает исполняемый файл в `bin/`, а `d2_vm.h`, `include/`, `libc.bc` и `libc-int.bc` в соседний каталог `sdk/`. Другой путь можно передать как `--sdk каталог`. При сборке C драйвер задаёт `__D2CC__=1`. Если подготавливаете LLVM IR сами, укажите такой же макрос для [резервирования буферов](https://github.com/PekaProject/Computer/blob/main/docs/ABI.md#память) в SDK компьютера.
+On Windows the executable is `d2cc.exe`. CMake puts the compiler in `bin/` and `d2_vm.h`, `include/`, `libc.bc` and `libc-int.bc` in the adjacent `sdk/` directory. Pass `--sdk path` to use another SDK. When preparing LLVM IR yourself, define `__D2CC__=1` as the C driver does, so the headers can reserve device buffers.
 
-Параметр CMake `D2_SDK_EXTENSIONS` задаёт дополнительные каталоги с заголовками и реализацией ввода-вывода. Установка всегда содержит базовый SDK. Набор внешних динамических библиотек зависит от конфигурации LLVM. Clang устанавливается отдельно.
+Set the CMake variable `D2_SDK_EXTENSIONS` to add headers and I/O implementations. Each installation includes the base SDK. The shared libraries you need depend on your LLVM build. Install Clang separately.
 
-## Как работать с модулями
+## Linking modules
 
-В одной команде можно указать исходники C, текстовый LLVM IR (`.ll`) и LLVM bitcode (`.bc`). Для C доступны `-I`, `-D`, `-U`, `--clang` и уровни оптимизации от `-O0` до `-O3`. По умолчанию выбран `-O1`. Векторизация, разворачивание циклов и слияние умножения со сложением в Clang отключены.
+Mix C, LLVM IR (`.ll`) and bitcode (`.bc`) in one command. For C, the driver accepts `-I`, `-D`, `-U`, `--clang` and `-O0` to `-O3`. The default is `-O1`. Clang vectorization, loop unrolling and floating-point contraction are disabled.
 
 ```sh
 task cc -- -c examples/d2/guest.c -o build/guest.bc
 task cc -- build/guest.bc -o build/guest.d2 --listing build/guest.txt
 ```
 
-- `-c` сохраняет одну единицу трансляции в LLVM bitcode. Функция `main` и определения внешних функций потребуются на этапе сборки `.d2`. Для `.ll` и `.bc` Clang не запускается
-- `--ir` сохраняет связанный текстовый LLVM IR перед преобразованиями генератора. Он полезен и в случае отказа при переводе в D2IR
-- `--listing` выводит функции, типы регистров, команды и доступные позиции исходного кода. У внешнего LLVM IR отладочные метаданные могут отсутствовать
-- В конце связывания d2cc подключает необходимые определения из `libc.bc` выбранного SDK. Чтобы использовать только переданные модули, укажите `-nostdlib`
-- `-fcommon`, `-fwrapv`, `-fno-strict-aliasing` и `-Wno-error=implicit-int` передаются в Clang по явному запросу. `-ffile-prefix-map=откуда=куда` позволяет убрать абсолютный путь из `__FILE__` и отладочных данных
-- `--ram` задаёт объём ОЗУ гостя в байтах, `--stack` - резерв стека C. Модель памяти и поддерживаемые конструкции C перечислены в [ABI.md](https://github.com/PekaProject/Computer/blob/main/docs/ABI.md)
-- Драйвер проверяет пересечение входных и выходных путей. Каждый выходной файл заменяется после записи временного файла. Сбой перевода сохраняет прежний `.d2`
-
-## Размер программ
-
-Для утилит с целочисленным и строковым выводом можно указать `--no-printf-float`. d2cc подключит `libc-int.bc` без вещественных форматов `printf`. Это экономит место на дискете и сохраняет арифметику `float` и `double`. При сборке [внутри PekOS](https://github.com/PekaProject/PekOS/blob/main/system/tools/dev_sources.py) тот же вариант библиотеки собирается с `D2_NO_PRINTF_FLOAT`.
-
-## Устройство генератора
-
-Драйвер запускает Clang с профилем `i386-unknown-none`, который задаёт размеры и выравнивание типов C. d2cc читает модуль через C++ API LLVM и переводит его в команды D2IR.
-
-| Компонент | Назначение |
+| Option | Effect |
 | --- | --- |
-| [Драйвер](../core/compiler/src/main.cpp) | Параметры, Clang без командной оболочки, чтение IR и bitcode, проверка типов внешних объявлений, `llvm::Linker`, запись файлов |
-| [API](../core/compiler/include/d2cc/backend.hpp) и [подготовка](../core/compiler/src/backend.cpp) | `d2cc::compile(llvm::Module&, Options)` принимает изменяемый модуль и возвращает байты, листинг и счётчики. Проверяет код, исключает недостижимые блоки и переносит подходящие локальные объекты в регистры |
-| [Размещение данных](../core/compiler/src/data.cpp) | `llvm::DataLayout`, адреса объектов, релокации, нулевые данные, буферы устройств и стек |
-| [Выбор команд](../core/compiler/src/lower.cpp) | Метки, ветвления, переносы PHI на рёбрах. Все исходные значения читаются до перезаписи, включая обмен по циклу |
-| [Скаляры](../core/compiler/src/scalar.cpp), [пары i32](../core/compiler/src/wide.cpp), [память](../core/compiler/src/memory.cpp), [вызовы](../core/compiler/src/calls.cpp) | Правила перевода операций и ABI. Неизвестная конструкция приводит к диагностике с указанием функции и инструкции |
-| [Распределение регистров](../core/compiler/src/registers.cpp) | Анализ живых значений до сходимости, граф конфликтов, предпочтение общих регистров для копий, непрерывные окна аргументов и устранение пустых переходов |
-| [Вытеснение](../core/compiler/src/spills.cpp) | Если регистров не хватает, определяет стоимость обращений с учётом циклов, выбирает места в кадре, вставляет загрузки и записи, пересчитывает переходы |
-| [Кодирование](../core/compiler/src/encode.cpp) | Проверка операндов, сигнатур и лимитов, двоичная запись little-endian и листинг. Номера команд и схемы полей извлекаются [при сборке](../core/compiler/cmake/ISA.cmake) из [core/vm/isa.lua](../core/vm/isa.lua) |
+| `-c` | Write one translation unit as bitcode. Only the final link needs `main` and external definitions. The driver reads `.ll` and `.bc` directly |
+| `--ir` | Save linked LLVM IR before lowering, even if D2IR translation fails |
+| `--listing` | List functions, register types, instructions and source locations when the input contains debug metadata |
+| `-nostdlib` | Skip the final import of required definitions from the selected SDK's `libc.bc` |
+| `--ram`, `--stack` | Set guest RAM and reserved C stack space in bytes |
+| `--no-printf-float` | Link `libc-int.bc` to save space if `printf` only needs text and integers. Float and double arithmetic still work |
 
-Передавайте d2cc файлы LLVM IR и bitcode из доверенных источников. Готовый образ D2IR при загрузке проверяет VM. Для этого ей не нужны LLVM и d2cc.
+The driver forwards `-fcommon`, `-fwrapv`, `-fno-strict-aliasing` and `-Wno-error=implicit-int` on request. Use `-ffile-prefix-map=from=to` to remove local paths from `__FILE__` and debug data.
 
-## Числа и необязательные драйверы
+Input and output paths must be distinct. The driver writes each output to a temporary file before replacing the destination. A failed translation leaves your previous `.d2` in place.
 
-d2cc использует [D2IR v4](D2IR.md) для `float`, математических функций и `setjmp`. Промежуточный результат арифметики `float` округляется после операции. При чтении и записи применяется `fvalue` или `fbits`. Слияние умножения и сложения в Clang выключено. При передаче `float` через `...` в силу правил C приходит `double`.
+## Inside the backend
 
-Для скалярного `llvm.is.fpclass` с постоянной маской d2cc генерирует сравнения D2IR. Границы нормальных чисел берутся по исходному типу `float` или `double`. При необходимости знак нуля определяется по знаку обратного значения. В VM NaN канонизируется, отдельная семантика сигнализирующего NaN недоступна.
+Clang uses `i386-unknown-none` for C type sizes and alignment. The backend reads the module through the LLVM C++ API.
 
-Вызовы LLVM `fptosi.sat` и `fptoui.sat` до 32 бит ограничивают значение диапазоном результата, NaN даёт 0. Для обычных преобразований сохраняется проверка `dtoi`. Если результат `icmp` или `fcmp` нужен только для перехода или `select`, d2cc по возможности использует условную команду напрямую. Для неупорядоченных сравнений с NaN при необходимости меняются местами исходы, включая выбор значений `i64`. Для `switch` от десяти вариантов d2cc строит дерево беззнаковых сравнений, сохраняя перемещения для PHI.
+| Source | Responsibility |
+| --- | --- |
+| [Driver](../core/compiler/src/main.cpp) | Parse options, invoke Clang directly, read IR and bitcode, check external types, link with `llvm::Linker` and write files |
+| [API](../core/compiler/include/d2cc/backend.hpp) and [preparation](../core/compiler/src/backend.cpp) | `d2cc::compile(llvm::Module&, Options)` takes a mutable module and returns bytes, a listing and counters. It verifies the module, drops unreachable blocks and promotes eligible locals |
+| [Layout](../core/compiler/src/data.cpp) | Assign addresses with `llvm::DataLayout`, apply relocations and reserve zeroed data, device buffers and stack |
+| [Lowering](../core/compiler/src/lower.cpp) | Resolve labels and branches. Read all PHI sources on an edge before overwriting any of them, including cyclic swaps |
+| [Scalars](../core/compiler/src/scalar.cpp), [i32 pairs](../core/compiler/src/wide.cpp), [memory](../core/compiler/src/memory.cpp), [calls](../core/compiler/src/calls.cpp) | Translate operations and calls. Diagnostics identify the function and unsupported instruction |
+| [Registers](../core/compiler/src/registers.cpp) | Compute liveness to a fixed point, build the interference graph, coalesce copies, reserve contiguous arguments and remove redundant jumps |
+| [Spills](../core/compiler/src/spills.cpp) | Estimate access cost with loop weights, allocate frame slots, insert loads and stores and retarget jumps |
+| [Encoding](../core/compiler/src/encode.cpp) | Check operands, signatures and limits, then write little-endian bytes and a listing. [CMake](../core/compiler/cmake/ISA.cmake) reads opcodes and fields from [isa.lua](../core/vm/isa.lua) |
 
-При единственном обращении по постоянному смещению из знакового 30-битного диапазона d2cc может включить смещение в загрузку или запись. Для загрузки с расширением знака до 32 бит есть `load8s` и `load16s`. Адрес проверяет VM.
+Only compile trusted IR and bitcode. The VM validates the resulting image independently at load time.
 
-Для косвенного вызова нужна сигнатура одной из функций полностью связанного образа. Если ни одной реализации нет, генератор помещает `trap 2` в точку вызова. Так программа может хранить неиспользуемый указатель на необязательный драйвер. Прямой вызов отсутствующей функции остаётся ошибкой сборки.
+## Numeric conversions and indirect calls
+
+[D2IR v4](D2IR.md) adds instructions used by `float`, math functions and `setjmp`. Float arithmetic rounds after each operation. Loads and stores use `fvalue` and `fbits`. C promotes floats passed through `...` to double.
+
+For a scalar `llvm.is.fpclass` with a constant mask, d2cc emits comparisons using the normal range of the source type. The sign of a reciprocal distinguishes signed zero when needed. The VM canonicalizes NaN and cannot distinguish signaling NaNs.
+
+`fptosi.sat` and `fptoui.sat` up to 32 bits clamp to the destination range and map NaN to zero. Ordinary conversions retain the `dtoi` range check.
+
+If only a branch or `select` uses an `icmp` or `fcmp`, the compiler can branch directly. It swaps outcomes as needed for unordered comparisons, including `i64` selections. A `switch` with ten or more cases uses a tree of unsigned comparisons and preserves PHI moves.
+
+For a single access, the backend can fold a signed 30-bit constant offset into a load or store. `load8s` and `load16s` sign-extend to 32 bits. The VM checks the address.
+
+An indirect call needs a matching function signature in the linked image. If no implementation exists, the backend emits `trap 2` at the call site. This lets a program keep an unused pointer to an optional driver. A missing direct call fails at link time.

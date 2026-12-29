@@ -13,7 +13,7 @@ MATH_TWO(pow)
 #undef MATH_ONE
 #undef MATH_TWO
 
-/* В файле задана длина, в строке читаем до первого неподходящего символа */
+/* Files have an explicit length. Strings end at the first invalid character. */
 static double decimal(const char *s, size_t limit, size_t *used) {
     size_t i = 0;
     *used = 0;

@@ -1,4 +1,4 @@
-/* В независимом профиле есть два выходных потока. Порт 1 принимает байт */
+/* The standalone profile sends both output streams to byte port 1. */
 #include "base.inc"
 #include "d2_vm.h"
 

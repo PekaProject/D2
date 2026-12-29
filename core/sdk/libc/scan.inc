@@ -1,4 +1,4 @@
-/* Сканер работает прямо на диапазоне файла. За концом ресурса может не быть нуля */
+/* Scan the file in place. There may be no NUL after the resource. */
 typedef struct {
     const unsigned char *data;
     size_t size, pos;

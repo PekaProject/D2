@@ -1,4 +1,4 @@
-"""Упаковка Lua и привязок пользователя в автономную программу D2IR."""
+"""Bundle Lua source and custom bindings into a standalone D2IR image."""
 
 import argparse
 from pathlib import Path

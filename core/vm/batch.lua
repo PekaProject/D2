@@ -1,8 +1,8 @@
 local actions = require("vm.isa").actions
--- Проверка монотонного цикла. Каждая итерация имеет одну и ту же цену.
--- Разрешены только доказанные диапазоны памяти, иначе остаётся обычный цикл.
+-- Batch only constant-cost iterations with proven memory bounds. Otherwise keep the original
+-- loop.
 local stores = {store8=true,store16=true,store32=true,storef64=true}
--- В обычном цикле копирования значение последнего чтения остаётся в регистре.
+-- The scalar loop leaves the last value read in a register.
 local function transfer(f,first,last,counter,step)
     if step~=1 and step~=2 and step~=4 then return end
     local a,b = f.code[first],f.code[first+1]
@@ -33,7 +33,7 @@ local function plan(f,first,widths,last,funcs,leaf)
     for pc=first,last-1 do
         local ins = f.code[pc]
         local op,a,b,c = ins[1],ins[2],ins[3],ins[4]
-        -- В линейной цепочке допускается только переход через встроенный вызов.
+        -- Only an inlined call can interrupt the linear sequence.
         if op=="call" then
             local callee=funcs[b]
             local checks=leaf(callee)
@@ -63,11 +63,11 @@ local function plan(f,first,widths,last,funcs,leaf)
             elseif masks[b] and c>=0 then
                 required = math.max(required,masks[b]+c+width)
             elseif base[b] and c>=0 then
-                -- Адрес равен неизменному регистру плюс неотрицательное смещение.
+                -- The base register must be invariant and the offset nonnegative.
                 local info=base[b]
                 limitGuards[info.id] = math.max(limitGuards[info.id] or 0,info.mask+c+width)
             elseif writes[b] and writes[b]>pc and c>=0 then
-                -- Второй счётчик растёт с постоянным шагом после чтения адреса.
+                -- The second counter advances by a fixed stride after the address is read.
                 local update = f.code[writes[b]]
                 if update[1]~="addi" or update[3]~=b or update[4]<1 or update[4]>65536 then return end
                 progress[b] = {delta=update[4],max=math.max(progress[b] and progress[b].max or 0,c+width)}
@@ -138,7 +138,7 @@ local function generate(emit,f,first,p,reg,emit_op,inline)
         local guard=bytes..">=64"
         local value=reg(bulk.value)
         if bulk.from and bulk.to>bulk.from then
-            -- При перекрытии вперёд цикл читает собственные записи
+            -- Forward overlap makes the loop read its own writes.
             guard=guard.." and "..bytes.."<="..(bulk.to-bulk.from)
         elseif not bulk.from and step==2 then
             guard=guard.." and band("..value..",65535)==band("..value..",255)*257"
@@ -154,7 +154,7 @@ local function generate(emit,f,first,p,reg,emit_op,inline)
         end
         emit(v.."="..v.."+"..bytes)
         if bulk.from then
-            -- Последнее прочитанное слово теперь лежит в конце приёмника
+            -- The last word read is now at the end of the destination.
             emit_op(emit,{bulk.read,bulk.value,p.counter,bulk.to-step},first,last,true)
         end
         emit("else")
@@ -168,7 +168,7 @@ local function generate(emit,f,first,p,reg,emit_op,inline)
                 emit(v.."="..v.."+"..step)
             elseif pc>first and ins[1]=="load32" and prev[1]=="store32" and
                 ins[3]==prev[3] and ins[4]==prev[4] then
-                -- Эти байты только что записаны и доступ к ним уже проверен.
+                -- The preceding write already checked this range.
                 emit(reg(ins[2]).."="..reg(prev[2]))
             else
                 emit_op(emit,ins,pc,last,true)

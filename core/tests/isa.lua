@@ -1,4 +1,4 @@
--- Дополнительные инструкции D2IR v2 проверяем по внешним данным и побайтно
+-- Check the extra D2IR v2 instructions byte for byte against external vectors.
 return function(lab)
     local vm=lab.vm
     local function fn(code,types,params)
@@ -50,7 +50,7 @@ return function(lab)
             else assert(state=="fault" and value=="trap") end
             assert(select(2,child:run(5))==0)
         end
-        -- Буфер setjmp лежит в обычной памяти. Гость может повредить любую его часть
+        -- The guest can overwrite any part of the setjmp buffer.
         local jump=vm.encode({fn({{"capture",2,1},{"beq",2,3,4},{"ret",2},
             {"unwind",1,3},{"ret",3}},"iii",1)},{ram=528})
         assert(jump:byte(5)==4 and vm.encode(vm.decode(jump))==jump)
@@ -128,7 +128,7 @@ return function(lab)
                         assert(cpu.status=="halt" and cpu.steps==1+math.max(1,math.ceil(n/64)))
                         local expected=initial:sub(1,dst)..piece..initial:sub(dst+n+1)
                         assert(cpu:read(0,512)==expected)
-                        -- Полная пересылка внутри блока с выходом точно перед ret
+                        -- Run the whole transfer in one block and stop just before ret.
                         local whole=img:spawn(512,{dst,src,n})
                         whole:write(0,initial)
                         local state,cost=whole:run(cpu.steps-1)

@@ -1,4 +1,4 @@
--- Путь задаёт приложение. В архиве сохранено расположение core/ и examples/
+-- The SDK archive keeps core/ and examples/ side by side.
 local root=(arg[0]:match("^(.*[/\\])") or "./").."../../"
 package.path=root.."core/?.lua;"..package.path
 local vm=require("d2").new()
@@ -7,7 +7,7 @@ local bytes=file:read(4194305)
 file:close()
 local image=vm.prepare(bytes)
 
--- Два экземпляра исполняют один образ, у каждого своя память и свои устройства
+-- Share the image, but give each instance its own memory and devices.
 local function run(sensor)
     local cpu=image:spawn()
     local power

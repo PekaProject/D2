@@ -1,4 +1,4 @@
--- Числа little-endian. Код и начальные данные проверяются до выделения ОЗУ
+-- Validate the little-endian image before allocating guest RAM.
 local verify = require("vm.verify")
 local isa = require("vm.isa")
 local names,ids,magic,limits = isa.names,isa.ids,isa.magic,isa.limits

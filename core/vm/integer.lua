@@ -1,4 +1,4 @@
--- Старшие 32 бита произведения без потери точности в числах Lua
+-- Compute the high 32 bits of the product without losing precision in Lua.
 local floor, int = math.floor, bit.tobit
 local function high(x,y,unsigned)
     local a,b = floor(x/65536),floor(y/65536)

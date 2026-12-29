@@ -1,4 +1,4 @@
-"""Эталонные данные для проверки арифметики D2."""
+"""Generate reference results for D2 arithmetic."""
 
 import os
 import random
@@ -10,7 +10,7 @@ from paths import BUILD, ROOT
 
 
 def numbers():
-    """Внешний эталон IEEE 754. Включает оба нуля и границы нормальных чисел."""
+    """Include both signed zeroes and the normal range boundaries."""
     values = [0, 1, (1 << 52) - 1, 1 << 52, (2047 << 52) - 1, 0x3FF0000000000000]
     values += [x | 1 << 63 for x in values]
     rng = random.Random(39178)
@@ -30,7 +30,7 @@ def fixtures(path, suites):
     if "float" in suites or "test" in suites:
         (path / "numbers.d2").write_bytes(numbers())
     if "float" in suites:
-        # Нули, субнормальные значения и обе стороны границы округления
+        # Test both sides of the rounding threshold, including subnormals.
         values = [
             0.0,
             2.0**-150,
@@ -50,7 +50,8 @@ def fixtures(path, suites):
             for k in (1 - 2.0**-53, 1.0, 1 + 2.0**-52)
         )
         for i in range(-126, 128):
-            # Середины с чётной и нечётной мантиссой, сразу перед сменой порядка тоже
+            # Halfway cases with even and odd significands, including just before an exponent
+            # change.
             mantissa = rng.randrange(1 << 22) * 2
             for bits in (mantissa, mantissa + 1, 0x7FFFFF):
                 x = (1 + (bits + 0.5) * 2.0**-23) * 2.0**i

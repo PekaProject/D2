@@ -129,7 +129,7 @@ void layout(llvm::Module& module, ModuleInfo& info, Program& program, uint32_t s
     const auto buffers = usage(info, program.ram);
     auto buffer = buffers.begin();
     uint64_t next = 0;
-    // Нулевые объекты в конце ОЗУ не увеличивают размер образа
+    // Trailing zeroes only cost RAM.
     std::vector<llvm::GlobalVariable*> objects;
     for (auto& var : module.globals()) {
         if (var.isDeclaration()) {
@@ -143,7 +143,7 @@ void layout(llvm::Module& module, ModuleInfo& info, Program& program, uint32_t s
     std::stable_partition(objects.begin(), objects.end(), [](const auto* var) {
         return !var->getInitializer()->isNullValue();
     });
-    // Первый проход назначает адреса. Указатели могут ссылаться на последующие объекты
+    // Assign addresses first so initializers can refer to later objects.
     uint32_t initialized = 0;
     for (const auto* object : objects) {
         const auto& var = *object;
@@ -151,7 +151,6 @@ void layout(llvm::Module& module, ModuleInfo& info, Program& program, uint32_t s
         const auto size = sizeOf(info.dl, type);
         const auto alignment = var.getAlign().value_or(info.dl.getABITypeAlign(type));
         next = llvm::alignTo(std::max<uint64_t>(next, globalsBase), alignment);
-        // Адреса растут. Занятые хостом области пропускаем по порядку
         while (buffer != buffers.end() && (next >= buffer->first || size > buffer->first - next)) {
             if (next < buffer->second) next = llvm::alignTo(buffer->second, alignment);
             ++buffer;
@@ -177,7 +176,7 @@ void layout(llvm::Module& module, ModuleInfo& info, Program& program, uint32_t s
 }
 
 void initializeStack(const ModuleInfo& info, Program& program) {
-    // Только после распределения регистров известно, нужен ли стек хотя бы одной функции
+    // Only register allocation can tell us whether any function needs a stack.
     for (const auto& fn : program.functions) {
         if (!fn.frameBytes) continue;
         if (program.data.size() < 8) program.data.resize(8, 0);

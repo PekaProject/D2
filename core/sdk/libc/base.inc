@@ -1,4 +1,4 @@
-/* Один модуль для выборочного связывания. Все адреса относятся к памяти гостя */
+/* One module for selective linking. All pointers refer to guest memory. */
 #include <ctype.h>
 #include <errno.h>
 #include <limits.h>

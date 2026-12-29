@@ -575,7 +575,7 @@ union luai_Cast { double l_d; long l_l; };
 #endif
 
 
-/* В D2IR преобразование числа вне диапазона i32 останавливает процесс */
+/* D2IR traps on out-of-range conversions to i32. */
 #elif defined(D2_GUEST)
 static inline int lua_guest_int(double value) {
   if (!(value>=-2147483648.0 && value<2147483648.0)) return 0;

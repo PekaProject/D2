@@ -4,7 +4,7 @@ ffi.cdef[[void *memmove(void *dst, const void *src, size_t count);]]
 local Block = {}
 Block.__index = Block
 
--- fill и move получают позиции с единицы, read и write работают с адресами от нуля
+-- fill and move use one-based indices. read and write take zero-based addresses.
 function Block:fill(start,count,value)
     ffi.fill(self.bytes + start-1,count,value)
 end
@@ -25,7 +25,7 @@ local function write(owner,address,data)
     ffi.copy(owner.bytes+address,data,#data)
 end
 
--- Необязательное представление выровненных 32-битных слов и индекс начала.
+-- Optional aligned word view and the index of its first word.
 local function words(owner)
     if ffi.abi("le") then return ffi.cast("int32_t*",owner.bytes),0 end
 end

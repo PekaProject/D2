@@ -198,8 +198,8 @@ readInput(llvm::LLVMContext &ctx, const std::string &path, const Driver &d) {
   return module;
 }
 
-// В разных единицах трансляции один и тот же struct имеет разные объекты Type.
-// Неполный размер допустим только у внешнего массива верхнего уровня
+// The same struct has distinct Type objects across translation units. Only an outermost external
+// array may omit its size.
 bool compatible(const llvm::GlobalValue &a, const llvm::GlobalValue &b) {
   if (a.getValueID() != b.getValueID())
     return false;
@@ -208,8 +208,7 @@ bool compatible(const llvm::GlobalValue &a, const llvm::GlobalValue &b) {
     if (fa->getCallingConv() != fb.getCallingConv() ||
         fa->getReturnType() != fb.getReturnType())
       return false;
-    // В старом C объявление f() без прототипа допустимо для таблицы адресов.
-    // Вызовы с таким объявлением по-прежнему требуют совпадения сигнатур
+    // Old C permits f() in an address table. Calls still need matching signatures.
     auto legacy = [](const llvm::Function &f, const llvm::Function &other) {
       if (!f.isDeclaration() || !f.isVarArg() || !f.arg_empty())
         return false;
@@ -257,7 +256,7 @@ bool compatible(const llvm::GlobalValue &a, const llvm::GlobalValue &b) {
   return true;
 }
 
-// Для автономных программ и входов .ll без библиотечных ссылок SDK не требуется
+// Freestanding programs and self-contained .ll files can link without the SDK.
 bool needsLibrary(const llvm::Module &module) {
   for (const auto &symbol : module.global_values()) {
     if (!symbol.isDeclaration() || symbol.use_empty())
@@ -292,8 +291,7 @@ void linkLibrary(llvm::Module &module, const Driver &d) {
     return;
   if (module.getDataLayout() != lib->getDataLayout())
     throw Error("Правила размещения данных модуля отличаются от libc  " + path);
-  // Возврат из main завершает программу без явного exit. Подключаем
-  // сброс вывода только программам, которые запросили буфер в libc
+  // Returning from main bypasses exit. Only pull in the flush routine if libc buffered output.
   const auto *setbuf = module.getFunction("setbuf");
   auto *entry = module.getFunction("main");
   if (setbuf && setbuf->isDeclaration() && !setbuf->use_empty() && entry) {
@@ -340,7 +338,7 @@ std::unique_ptr<llvm::Module> link(llvm::LLVMContext &ctx, const Driver &d) {
   return module;
 }
 
-// Выходной файл заменяется только после полной записи нового содержимого
+// Keep the previous output intact until the new file is complete.
 void writeFile(const std::string &path, llvm::StringRef data) {
   const auto parent = fs::u8path(path).parent_path();
   if (!parent.empty())

@@ -1,4 +1,4 @@
--- Изменение входных таблиц после проверки не должно менять загруженный код
+-- The caller can modify its input tables after verification.
 local V = {}
 local huge = math.huge
 
@@ -103,7 +103,7 @@ function V.program(input,checkpoint,decoded)
         end
         local first
         for pc=1,f.len do
-            -- Ограничиваем длину прямого участка и работу до следующей точки выхода.
+            -- Bound the work between two exits from straight-line code.
             if first and pc-first>=64 then f.start[pc]=true end
             if f.start[pc] then
                 first = pc

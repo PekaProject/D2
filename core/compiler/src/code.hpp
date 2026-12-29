@@ -63,8 +63,8 @@ struct Function {
 
 struct NeedFrame {};
 
-// До распределения операнды call имеют вид dst, target, args...
-// У calli перед аргументами также хранится номер прототипа
+// Before allocation, call takes dst, target, args... and calli inserts a prototype ID before the
+// args.
 struct VirtualFunction : Function {
     std::vector<int> positions;
     std::string source;

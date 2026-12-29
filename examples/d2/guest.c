@@ -1,7 +1,7 @@
 #include <d2_vm.h>
 #include <stdio.h>
 
-/* Протокол выбирает автор игры. Запрашиваем показание и отдаём новую мощность */
+/* The host defines the sensor and motor ports. */
 enum { SENSOR=256, MOTOR=257 };
 
 int main(void) {

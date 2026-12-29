@@ -1,4 +1,4 @@
--- Состояние исполнения на границе кванта. Код остаётся в проверенном образе D2IR
+-- Snapshot at a slice boundary. The code stays in the verified image.
 local isa=require("vm.isa")
 local Context={}
 
@@ -33,7 +33,7 @@ local function checkCall(funcs,parent,fid)
         and funcs[fid].signature==funcs[call[5]].signature
 end
 
--- Применяем только к заново созданному процессору, до публикации в планировщике
+-- Restore only into a fresh CPU, before the scheduler can see it.
 function Context.restore(cpu,r,waiting)
     local image=cpu.image
     local steps=r:number()
@@ -62,7 +62,7 @@ function Context.restore(cpu,r,waiting)
     end
     cpu.stack,cpu.depth,cpu.steps,cpu.progress=stack,depth,steps,progress
     if waiting then Context.wait(cpu,waiting) end
-    -- spawn уже скопировал секцию данных. После сна она могла быть обнулена гостем
+    -- spawn copied the initial data. The guest may have cleared it before suspension.
     if #image.data>0 then cpu.owner:fill(1,#image.data,0) end
     r:pages(cpu.size,function(offset,bytes) cpu:write(offset,bytes) end)
 end

@@ -45,8 +45,7 @@ foreach(target d2_backend d2cc)
     endif()
 endforeach()
 
-# Без расширений собирается переносимый SDK. Хост может задать дополнительные
-# каталоги с заголовками и свою реализацию ввода-вывода для гостевой libc
+# Hosts can extend the stock SDK with their own headers and libc I/O.
 set(D2_SDK_EXTENSIONS "" CACHE STRING "Каталоги расширений гостевого SDK")
 get_filename_component(base "${CMAKE_CURRENT_SOURCE_DIR}/../sdk" ABSOLUTE)
 find_program(D2_CLANG NAMES clang clang-21 PATHS "${LLVM_TOOLS_BINARY_DIR}" REQUIRED)
@@ -81,7 +80,7 @@ function(build_sdk folder)
             endif()
         endforeach()
     endforeach()
-    # Относительный путь нужен и для source_filename в LLVM bitcode
+    # LLVM also records this path in source_filename.
     file(RELATIVE_PATH unit "${CMAKE_CURRENT_SOURCE_DIR}" "${libsrc}")
     foreach(target IN ITEMS libc libc-int)
         set(extra "")

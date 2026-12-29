@@ -25,7 +25,7 @@ struct Artifact {
 
 void checkLayout(const llvm::Module& module);
 
-// Компилятор меняет IR в переданном модуле. Ошибки сообщаются через std::runtime_error
+// Rewrites the module in place. Throws std::runtime_error on failure.
 Artifact compile(llvm::Module& module, const Options& options = {});
 
 } // namespace d2cc

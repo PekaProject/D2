@@ -1,4 +1,4 @@
-"""Сборка переносимых комплектов VM и SDK."""
+"""Package the D2 runtime and SDK."""
 
 from archives import ROOT, pack, select
 

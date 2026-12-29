@@ -29,8 +29,7 @@ struct FloatBranch {
     bool swapTargets = false;
 };
 
-// Не инвертируем < через >= на вещественных числах. Для NaN
-// оба сравнения ложны, поэтому меняем местами сами ветви
+// For NaN both < and >= are false. Swap the branches instead of inverting the comparison.
 FloatBranch ruleFor(const llvm::FCmpInst& cmp) {
     using Cmp = llvm::CmpInst;
     switch (cmp.getPredicate()) {
@@ -157,7 +156,7 @@ void Selector::select(const llvm::SelectInst& ins) {
 }
 
 void Selector::copies(const llvm::BasicBlock* from, const llvm::BasicBlock* to) {
-    // Все входы PHI читаются до записи первого результата. В циклах возможен обмен a,b = b,a
+    // Read all PHI inputs before writing any result. A back edge can swap two values.
     std::vector<std::pair<Reg, Reg>> pending;
     for (const auto& phi : to->phis()) {
         const auto* src = phi.getIncomingValueForBlock(from);
@@ -218,7 +217,7 @@ void Selector::switchTo(const llvm::SwitchInst& ins) {
         }
         arms.push_back({item.getCaseValue(), id});
     }
-    // Для больших switch ограничиваем путь до группы из нескольких соседних случаев
+    // Narrow a large switch down to a handful of adjacent cases.
     const auto fallback = out.label();
     if (arms.size() >= 10)
         std::sort(arms.begin(), arms.end(), [](const Arm& x, const Arm& y) {
@@ -294,7 +293,7 @@ void Selector::instruction(const llvm::Instruction& ins) {
     }
     if (auto* choice = llvm::dyn_cast<llvm::SelectInst>(&ins)) return select(*choice);
     if (ins.getOpcode() == llvm::Instruction::FNeg && (ins.getType()->isDoubleTy() || ins.getType()->isFloatTy())) {
-        // Отрицательный ноль сохраняет знак результата и для нулевого операнда
+        // Negating zero needs a negative zero on the left.
         const Reg zero = get(llvm::ConstantFP::getNegativeZero(ins.getType()));
         out.emit(Op::op_dsub, {reg(&ins), zero, get(ins.getOperand(0))});
         return;

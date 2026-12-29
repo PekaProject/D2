@@ -105,7 +105,7 @@ void Selector::toInteger(Reg dst, const llvm::Value* src, int bits, bool sign, b
     const auto constant = [&](double value) { return get(llvm::ConstantFP::get(src->getType(), value)); };
     const Label done = out.label();
     if (saturate) {
-        // NaN даёт 0. Верхняя граница исключается и точно представима даже в float
+        // NaN maps to zero. The exclusive upper bound is exact even in float.
         const int64_t end = 1LL << (bits - (sign ? 1 : 0));
         out.emit(Op::op_iconst, {dst, 0});
         out.emit(Op::op_bne, {x, x, done});
@@ -144,8 +144,8 @@ void Selector::floating(const llvm::BinaryOperator& ins) {
     if (ins.getType()->isFloatTy()) out.emit(Op::op_fround, {dst, dst});
 }
 
-// Clang превращает даже сравнение битов с -0 в llvm.is.fpclass.
-// Пропускаем границы соседних диапазонов с одинаковым результатом
+// Clang emits llvm.is.fpclass even for a bit test against -0. Merge adjacent ranges with the same
+// result.
 void Selector::fpClass(const llvm::CallInst& ins) {
     const auto* src = ins.getArgOperand(0);
     auto* type = src->getType();
@@ -169,7 +169,7 @@ void Selector::fpClass(const llvm::CallInst& ins) {
     const bool last = mask & llvm::fcPosInf;
     const auto result = [&](unsigned bit) { return bool(mask & bit) == last ? done : flip; };
     out.emit(Op::op_iconst, {dst, last});
-    // У D2IR одно каноническое представление NaN
+    // D2IR has one canonical NaN.
     out.emit(Op::op_bne, {x, x, result(llvm::fcQNan)});
     if (result(llvm::fcNegInf) != result(llvm::fcNegNormal))
         out.emit(Op::op_blt, {x, number(-max), result(llvm::fcNegInf)});
@@ -208,7 +208,7 @@ void Selector::fcmp(const llvm::FCmpInst& ins) {
     }
     Reg x = get(ins.getOperand(0)), y = get(ins.getOperand(1));
     Label done = out.label();
-    // В LLVM сравнения с NaN задаются предикатом отдельно
+    // The LLVM predicate also determines how unordered operands compare.
     out.emit(Op::op_iconst, {dst, Cmp::isUnordered(pred)});
     out.emit(Op::op_bne, {x, x, done});
     out.emit(Op::op_bne, {y, y, done});

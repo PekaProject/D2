@@ -1,4 +1,4 @@
-/* Блоки расположены подряд. Свободные соседи объединяются сразу */
+/* Adjacent free blocks coalesce immediately. */
 typedef struct Block {
     size_t size;
     unsigned used;

@@ -458,7 +458,7 @@ void luaV_execute (lua_State *L, int nexeccalls) {
       case OP_SETTABLE: {
         Protect(luaV_settable(L, ra, RKB(i), RKC(i)));
 #ifdef D2_GUEST
-        /* Рост массива тоже расходует кучу, даже если в цикле нет NEWTABLE */
+        /* Growing an array consumes heap even in a loop with no NEWTABLE. */
         Protect(luaC_checkGC(L));
 #endif
         continue;

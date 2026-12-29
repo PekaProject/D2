@@ -10,14 +10,14 @@ Image.__index = Image
 CPU.__index = CPU
 local bounded = verify.bounded
 
--- Один образ можно использовать в нескольких экземплярах VM
+-- Several VM instances can share this image.
 local function build(memory,program,mode,checkpoint)
     mode = mode or "auto"
     assert(mode=="auto" or mode=="ref","Неизвестный исполнитель")
     local header={entry=1,ram=1,data=""}
     local binary=type(program)=="string" and program or nil
     if binary then program,header=codec.decode(binary,checkpoint) end
-    -- Только декодер создаёт таблицы, на которые у вызывающего нет ссылок.
+    -- Only the decoder owns tables that the caller can't mutate.
     local funcs,rounds = verify.program(program,checkpoint,binary~=nil)
     local info = {compact=rounds>=1024 and #funcs>=512,selective=0,instructions=0,blocks=0,bytes=0,batches=0,loops=0,inlined=0,bulk=0,parts=0,fallback=0}
     for _,f in ipairs(funcs) do
@@ -38,7 +38,7 @@ local function new(memory)
         return build(memory,program,mode)
     end
 
-    -- Между порциями работы можно отдать управление игре
+    -- Yield to the host between chunks.
     function vm.loader(binary,mode)
         assert(type(binary)=="string","Пошаговая загрузка принимает только D2IR")
         local co=coroutine.create(function()
@@ -100,7 +100,7 @@ function CPU:read(address, count)
     return self.image.memory.read(self.owner,address,count)
 end
 
--- Пока запрос не обработан, повторные вызовы run ничего не списывают
+-- Repeated calls to run cost nothing while a request is pending.
 function CPU:resume(value)
     assert(self.status=="wait","Нет ожидающего запроса")
     assert(verify.i32(value),"Устройство должно вернуть i32")
@@ -111,8 +111,8 @@ function CPU:resume(value)
     self.status,self.value,self.argument="budget",nil,nil
 end
 
--- Точка возврата хранится в ОЗУ гостя и попадает в обычный снимок памяти.
--- Возврат допустим только в capture существующего кадра этой же машины
+-- The return point lives in guest RAM, so snapshots include it. Only resume a capture in a live
+-- frame of the same VM.
 local float=require("vm.float")
 local function checkpoint(cpu,frame,ins,m,addr,restore)
     if addr<0 or addr>cpu.size-528 then return "memory" end
@@ -147,7 +147,7 @@ local function checkpoint(cpu,frame,ins,m,addr,restore)
     frame.pc=frame.pc+1
 end
 
--- Первая единица уже списана. Перекрывающиеся диапазоны переносим от дальнего края
+-- The first unit is already charged. Copy overlapping ranges from the far end.
 local function transfer(cpu,ins,r,fuel)
     local dest,src,len=r[ins[2]],r[ins[3]],r[ins[4]]
     local move=ins[1]=="move"
@@ -175,11 +175,9 @@ local function transfer(cpu,ins,r,fuel)
     return fuel
 end
 
--- Выходы из ускоренного кода происходят только с полностью сохранёнными регистрами.
--- При частой смене функций LuaJIT строит отдельные трассы диспетчера
--- для множества сочетаний вызывающего и вызываемого блока. В режиме
--- separate граница вызова остаётся в интерпретаторе. Сами блоки по-прежнему
--- могут компилироваться. Настройки LuaJIT всего процесса не меняются.
+-- Registers are saved at every exit. In separate mode, interpret call boundaries so LuaJIT
+-- doesn't trace every caller/callee pair. Blocks can still compile without changing process-wide
+-- JIT settings.
 local function invoke(f,r,memory,size,pc,fuel,ok,owner)
     return f.fast(f,r,memory,size,pc,fuel,ok,owner)
 end
@@ -198,7 +196,7 @@ local function execute(self,grant,partial,separate)
         local f = funcs[frame.fid]
         local action
         if partial and fuel<grant and f.start[pc] and fuel<=f.finish[pc]-pc then break end
-        -- При возобновлении move/fill нельзя повторить уже записанную часть
+        -- Don't repeat the completed part of a suspended move or fill.
         if self.progress==0 and f.fast and f.start[pc] and f.finish[pc]-pc < fuel then
             pc,fuel,action = (separate and invoke or f.fast)(f,r,memory,size,pc,fuel,self.depth<self.limit,self.owner)
         else
@@ -255,13 +253,13 @@ local function execute(self,grant,partial,separate)
     return status,used,value
 end
 
--- Отладка и точный учёт до отдельной инструкции.
+-- Single-step for debugging and exact instruction counts.
 function CPU:run(grant)
     return execute(self,grant,false)
 end
 
--- Возвращаем остаток кванта перед целым блоком. Если не помещается даже
--- первый блок, выполняем его по инструкциям, чтобы не застрять на месте
+-- Return any budget too small for the next block. Single-step an oversized first block so the
+-- guest always makes progress.
 function CPU:slice(grant,separate)
     return execute(self,grant,true,separate)
 end

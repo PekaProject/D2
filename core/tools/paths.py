@@ -1,4 +1,4 @@
-"""Пути сборки относительно корня проекта, который подключил D2."""
+"""Resolve build paths from the project that imports D2."""
 
 from pathlib import Path
 

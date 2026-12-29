@@ -135,7 +135,7 @@ void Selector::intrinsic(const llvm::CallInst& ins) {
         if (bits != 8 && bits != 16 && bits != 32)
             throw std::runtime_error("Перестановка битов требует i8, i16 или i32");
         Reg x = arg(0);
-        // Меняем соседние группы по 1, 2, 4, 8 и 16 бит. Для bswap начинаем с байта
+        // Swap adjacent groups of 1, 2, 4, 8 and 16 bits. Byte swaps can start at 8.
         for (int step = id == ID::bswap ? 8 : 1; step < bits; step *= 2) {
             uint32_t mask = UINT32_MAX / ((1u << step) + 1);
             const Reg low = out.temp(), high = out.temp();
@@ -199,7 +199,7 @@ void Selector::call(const llvm::CallInst& ins) {
         }
         if (name == "__d2_capture") {
             check(true, 1);
-            // Указатель стека гостевого C возвращаем вместе с виртуальным кадром
+            // A return must restore the guest C stack pointer as well as the VM frame.
             const auto saved = out.temp();
             out.emit(Op::op_load32, {saved, literal(0), stackPointer});
             out.emit(Op::op_capture, {reg(&ins), get(ins.getArgOperand(0))});
@@ -256,8 +256,7 @@ void Selector::call(const llvm::CallInst& ins) {
     if (callee) {
         args.push_back(info.address(callee));
     } else {
-        // В полностью связанном образе для необязательного драйвера может не быть
-        // ни одной реализации. Ошибка возникает лишь при попытке его вызвать
+        // An optional driver can be absent even after linking. Trap only if the guest calls it.
         const int calleeType = info.prototype(type);
         if (!calleeType) {
             out.emit(Op::op_trap, {2});
@@ -270,7 +269,7 @@ void Selector::call(const llvm::CallInst& ins) {
         if (!frame) throw std::logic_error("Не зарезервирован буфер результата i64");
         args.push_back(frame);
     }
-    // i386 va_list указывает на последовательность аргументов с шагом в одно или два слова
+    // On i386 each va_list argument takes one or two words.
     const unsigned first = big ? 8 : 0;
     unsigned offset = first;
     for (unsigned i = 0; i < ins.arg_size(); ++i) {

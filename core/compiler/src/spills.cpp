@@ -28,8 +28,7 @@ size_t prefix(const Instruction& ins) {
     return ins.args.size();
 }
 
-// Одно место в памяти можно переиспользовать для непересекающихся диапазонов жизни.
-// Цена учитывает только операции, которым действительно понадобится запись или чтение
+// Disjoint live ranges can share a slot. Charge only for loads and stores we'll actually emit.
 std::vector<Reg> spillOrder(const VirtualFunction& fn, const Coloring& colors) {
     std::vector<int64_t> cost(colors.types.size() + 1);
     std::vector<bool> fixed(cost.size());
@@ -64,7 +63,7 @@ std::vector<Reg> spillOrder(const VirtualFunction& fn, const Coloring& colors) {
     return order;
 }
 
-// Все вызовы переиспользуют хвост кадра. Соседние аргументы не требуют копирования
+// Calls share the end of the frame. Consecutive arguments can stay in place.
 Reg window(std::string& types, size_t locals, const std::string& signature) {
     size_t pos = types.find(signature, locals);
     if (pos == std::string::npos) {
@@ -98,8 +97,8 @@ Plan plan(const VirtualFunction& fn, const Coloring& colors, const std::vector<b
     p.frameBytes = std::max(fn.frameBytes, (bytes + 15) & ~15u);
     auto slot = [&](Reg v) -> const Slot& { return p.slots[colors.slots[v]]; };
 
-    // Для аргументов вызова загрузка производится сразу в окно. Для других операций
-    // результат может использовать первый временный регистр своего типа
+    // Reload arguments into the call window. Other results may reuse the first scratch register
+    // of their type.
     if (p.spills) {
         std::array<int, 2> needed{};
         for (const auto& ins : fn.code) {
@@ -191,7 +190,7 @@ Function materialize(const VirtualFunction& fn, const Coloring& colors, const Pl
             result.code.push_back({save->type == 'i' ? Op::op_store32 : Op::op_storef64,
                                    {dst, frame, save->offset}, fn.code[pc].source});
     }
-    // Переход на операцию должен попасть до первой подгрузки её операндов
+    // A jump to this instruction must land before the first reload.
     for (auto& ins : result.code)
         if (branch(ins.op)) ins.args.back() = starts.at(fn.positions.at(ins.args.back()));
     return result;
@@ -208,7 +207,7 @@ std::optional<Function> placeRegisters(const VirtualFunction& fn, const Coloring
         size_t i = 0;
         do {
             size_t extra = p.types.size() - maxRegisters;
-            // После вытеснения могут потребоваться временные регистры или новое окно
+            // Spilling can introduce scratch registers or change the call window.
             if (i == order.size()) throw std::runtime_error("Нет места для аргументов и окна вызова в 64 регистрах");
             for (; extra && i < order.size(); --extra) spilled[order[i++]] = true;
             p = plan(fn, colors, spilled);

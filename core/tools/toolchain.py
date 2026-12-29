@@ -1,4 +1,4 @@
-"""Сборка d2cc и гостевых программ."""
+"""Build d2cc and compile guest programs."""
 
 from functools import lru_cache
 import os

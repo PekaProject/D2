@@ -1,6 +1,8 @@
-# D2 Runtime
+# Embedding D2
 
-Для запуска примера нужен LuaJIT 2.1 с FFI. Из корня проекта или распакованного архива запустите
+English · [Русский](https://github.com/PekaProject/D2/blob/main/core/README.ru.md)
+
+Run this from the repository root or the unpacked runtime with LuaJIT 2.1 and FFI.
 
 ```sh
 luajit examples/d2/quickstart.lua
@@ -10,11 +12,11 @@ luajit examples/d2/quickstart.lua
 D2 VM   12 * 12 = 144
 ```
 
-Число 12 передаёт хост. Программа запрашивает его через порт 7, умножает на себя и возвращает результат. Попробуйте поменять аргумент `cpu:resume(12)` в примере. Не забудьте поправить и проверку результата ниже.
+The guest reads a number from port 7, squares it and returns. Change `cpu:resume(12)` in [quickstart.lua](https://github.com/PekaProject/D2/blob/main/examples/d2/quickstart.lua) to feed it another number. Remember to change the assertion as well.
 
-## Запуск файла .d2
+## Running a .d2 file
 
-Скопируйте `core/d2.lua`, `core/d2/` и `core/vm/` в свой проект. Переменная `bytes` в примере ниже содержит файл `.d2`, прочитанный в двоичном режиме.
+Copy `core/d2.lua`, `core/d2/` and `core/vm/` into your application. Read the file in binary mode into `bytes`.
 
 ```lua
 package.path = "core/?.lua;" .. package.path
@@ -24,24 +26,26 @@ local cpu = image:spawn()
 local state, used, value = cpu:run(4096)
 ```
 
-`prepare` проверяет программу один раз. Чтобы запустить её ещё раз с чистой памятью, достаточно повторить `image:spawn()`. У каждого экземпляра свои регистры и стек.
+`prepare` validates the program once. Call `image:spawn()` again to run a fresh copy. Each instance has its own memory, registers and stack.
 
-Первое значение от `run` сообщает, почему программа вернула управление хосту.
-
-| Состояние | Действие хоста |
+| State | What the host does next |
 | --- | --- |
-| `budget` | Списать `used` команд и продолжить при следующем кванте |
-| `wait` | Номер порта в `value`, аргумент в `cpu.argument`. Завершить запрос через `cpu:resume(ответ)`, где ответ - знаковое i32 |
-| `out` | Забрать число из `value` и продолжить |
-| `halt` | Забрать код завершения из `value` |
-| `fault` | Остановить экземпляр и показать причину из `value` |
+| `budget` | Charge `used` units and schedule another slice |
+| `wait` | Handle port `value` and argument `cpu.argument`. Pass a signed i32 to `cpu:resume(reply)` |
+| `out` | Read `value` and continue |
+| `halt` | Read the exit code from `value` |
+| `fault` | Stop the instance. `value` tells you why |
 
-Номера портов и их назначение выбирает хост. Для обмена данными есть `cpu:read(address, size)` и `cpu:write(address, data)`. Перед обращением к внешнему API проверьте параметры запроса и права программы. Работа хоста не входит в бюджет инструкций VM.
+The host defines the ports. Use `cpu:read(address, size)` and `cpu:write(address, data)` to exchange data. Check each request and its permissions before calling an external API. Budget host work separately.
 
-## Память и время
+## Memory and scheduling
 
-Вне игры `new()` использует адаптер LuaJIT FFI. Для своей песочницы передайте `new(memory)`. `allocate(размер)` возвращает обнулённый объект с `bytes[0..размер-1]`, методами `:fill(начало, длина, байт)` и `:move(откуда, куда, длина)`. Для двух методов первый индекс равен единице, перенос поддерживает перекрытие. Функции `memory.read(объект, адрес, длина)` и `memory.write(объект, адрес, строка)` принимают адреса от нуля. Адаптер FFI в этом режиме не загружается.
+`new()` uses LuaJIT FFI by default. To run without FFI, supply an adapter to `new(memory)`.
 
-`cpu:run` соблюдает точный бюджет. `cpu:slice` может раньше вернуть остаток перед целым блоком. При длительной загрузке используйте `vm.loader(bytes)` и вызывайте полученную функцию по шагам до готовности образа. Для сравнения с эталонным исполнителем передайте `"ref"` вторым параметром `prepare`.
+- `memory.allocate(size)` returns a zeroed object with `bytes[0..size-1]`.
+- Its `:fill(start, length, byte)` and `:move(from, to, length)` methods use **one-based** indices. Moves can overlap.
+- `memory.read(object, address, length)` and `memory.write(object, address, string)` use **zero-based** addresses.
 
-Формат описан в `docs/D2IR.md`. Таблица инструкций находится в `core/vm/isa.lua`. Для разработки на C и Lua есть отдельный комплект D2 SDK.
+`cpu:run` spends up to the exact budget. `cpu:slice` may stop before the next whole block. For large files, call the function returned by `vm.loader(bytes)` repeatedly until the image is ready. Pass `"ref"` as the second argument to `prepare` to run the reference interpreter.
+
+[Image format](https://github.com/PekaProject/D2/blob/main/docs/D2IR.md) · [Instruction table](https://github.com/PekaProject/D2/blob/main/core/vm/isa.lua) · [C and Lua SDK](https://github.com/PekaProject/D2/blob/main/core/compiler/README.md)

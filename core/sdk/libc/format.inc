@@ -1,4 +1,4 @@
-/* snprintf считает и те байты, которые не уместились перед завершающим нулём */
+/* snprintf counts even the bytes that didn't fit before the terminator. */
 typedef struct {
     char *dst;
     FILE *stream;
@@ -70,7 +70,7 @@ static char *digits(char *end, unsigned long long value, unsigned base, int uppe
 }
 
 #ifndef D2_NO_PRINTF_FLOAT
-/* Точные десятичные цифры из двоичной мантиссы. Округление только один раз */
+/* Convert the binary significand to exact decimal digits before rounding once. */
 static int real_digits(char *out, unsigned hi, unsigned lo, int spec, int precision, int hash) {
     unsigned exp = hi >> 20;
     int upper = spec < 'a';
@@ -90,7 +90,7 @@ static int real_digits(char *out, unsigned hi, unsigned lo, int spec, int precis
         hi >>= 1;
         ++power;
     }
-    /* 53 бита и максимум 1074 умножения на 5 дают до 767 цифр */
+    /* A 53-bit significand times at most 1074 factors of five takes up to 767 digits. */
     unsigned group[112] = {hi};
     int count = 1, scale = power < 0 ? -power : 0;
     for (int shift = 24; shift >= 0 || power; ) {

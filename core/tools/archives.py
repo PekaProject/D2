@@ -1,4 +1,4 @@
-"""Архивы поставки с постоянным порядком и временем файлов."""
+"""Build archives with stable entry order and timestamps."""
 
 import hashlib
 from pathlib import Path

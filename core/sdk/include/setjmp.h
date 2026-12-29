@@ -1,7 +1,7 @@
 #ifndef D2_SETJMP_H
 #define D2_SETJMP_H
 
-/* Глубина, адрес команды и до 64 регистров по восемь байт */
+/* Call depth, program counter and up to 64 eight-byte registers. */
 typedef unsigned jmp_buf[132];
 int __d2_capture(int address) __attribute__((returns_twice));
 _Noreturn void __d2_unwind(int address,int value);

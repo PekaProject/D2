@@ -41,7 +41,7 @@ int ModuleInfo::prototype(llvm::FunctionType* type) const {
 
 namespace {
 
-// Локальные скаляры без наблюдаемого адреса живут в регистрах даже при -O0
+// Keep locals whose addresses never escape in registers, even at -O0.
 void simplify(llvm::Function& f) {
     llvm::EliminateUnreachableBlocks(f);
     llvm::DominatorTree dom(f);
@@ -54,7 +54,7 @@ void simplify(llvm::Function& f) {
         if (candidates.empty()) break;
         llvm::PromoteMemToReg(candidates, dom);
     }
-    // Clang при -O0 оставляет лишние расширения даже для простого тернарного выражения
+    // Clang can leave redundant extensions around a simple ternary at -O0.
     llvm::SmallVector<llvm::WeakTrackingVH, 16> unused;
     for (auto& block : f)
         for (auto& ins : block)

@@ -1,4 +1,4 @@
-/* Привязки компилируются в D2IR. Указатели принадлежат памяти гостя */
+/* Bindings run as D2IR. Pointers address guest memory. */
 #include <d2_vm.h>
 #include "lua.h"
 #include "lauxlib.h"

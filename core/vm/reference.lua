@@ -1,6 +1,6 @@
 local actions = require("vm.isa").actions
 local high = require("vm.integer").high
--- Покомандный исполнитель. Память читается и пишется по байту, адрес не оборачивается.
+-- Reference interpreter. Byte accesses use unwrapped addresses.
 local int, band, bor, bxor = bit.tobit, bit.band, bit.bor, bit.bxor
 local shl,shr,sar = bit.lshift,bit.rshift,bit.arshift
 local floor,ceil = math.floor,math.ceil
@@ -17,7 +17,7 @@ local function u32(x)
 end
 
 local function multiply(x,y)
-    -- Сумма остаётся точной и для двух максимальных i32.
+    -- Even the sum of two maximum i32 values is exact here.
     return int(x * (y%65536) + ((x%65536)*floor(y/65536)%65536)*65536)
 end
 

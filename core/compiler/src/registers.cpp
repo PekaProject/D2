@@ -66,7 +66,7 @@ std::vector<Flow> liveness(const VirtualFunction& fn) {
         work.push_back(pc);
     }
 
-    // На обратных рёбрах повторно посещаем только команды, которым добавили живые входы
+    // Revisit a back edge only when the live-in set grows.
     while (!work.empty()) {
         const int pc = work.front();
         work.pop_front();
@@ -109,7 +109,7 @@ Coloring color(const VirtualFunction& fn, bool pinFrame) {
         }
     }
 
-    // Базу кадра нельзя переиспользовать на пути без ret, например в вечном цикле
+    // A path without a return can still need the frame base, e.g. an infinite loop.
     if (pinFrame) {
         for (Reg i = 1; i <= n; ++i) {
             if (i == fn.frameReg) continue;

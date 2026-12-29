@@ -2,7 +2,7 @@ local isa = require("vm.isa")
 local actions = isa.actions
 local batch = require("vm.batch")
 local regions = require("vm.regions")
--- На вход попадает только проверенная копия IR. Текст гостя никогда не исполняется.
+-- Generate code only from a verified copy of the IR. Never evaluate guest text.
 local widths = {load8=1,load8s=1,load16=2,load16s=2,load32=4,store8=1,store16=2,store32=4,
                 loadf64=8,storef64=8}
 local compare = {blt="<",bge=">=",beq="==",bne="~=",bltu="<",bgeu=">="}
@@ -19,8 +19,8 @@ local safe = {
     min=math.min,floor=math.floor,ceil=math.ceil,sqrt=math.sqrt
 }
 
--- Малые функции чтения и записи могут получить свои трассы LuaJIT даже тогда,
--- когда большой вызывающий фрагмент исполняется как байткод. Границы уже проверены
+-- LuaJIT can still trace a small load or store when the caller is too large to compile. Bounds
+-- were checked earlier.
 local band,bor,shl,shr,sar=bit.band,bit.bor,bit.lshift,bit.rshift,bit.arshift
 function safe.load32(m,i) return bor(m[i],shl(m[i+1],8),shl(m[i+2],16),shl(m[i+3],24)) end
 function safe.load16(m,i) return bor(m[i],shl(m[i+1],8)) end
@@ -44,7 +44,7 @@ local function emit_op(emit, ins, pc, last, checked, compact)
     local dst = reg(a)
     local function assign(expr) emit(dst.."="..expr) end
     local function fail(test, why)
-        -- Возвращаем бюджет команд, которые идут в блоке после сбоя.
+        -- Refund the instructions after the fault.
         emit("if "..test.." then left=left+"..(last-pc).." pc="..pc.." why='"..why.."' goto stop end")
     end
     if op == "iconst" then assign(number(b))
@@ -126,8 +126,8 @@ local function condition(ins)
     return x..compare[op]..y
 end
 
--- Для листа с памятью проверяем все диапазоны до первой записи.
--- Если адрес изменяется внутри вызова, оставляем отдельный кадр стека.
+-- Inlined leaf calls need all bounds checked before the first write. Keep a frame if an address
+-- can change during the call.
 local function leaf(f)
     if f.len>16 or f.n>16 or #f.blocks~=1 or f.code[f.len][1]~="ret" then return end
     local guards,written={},{}
@@ -171,8 +171,7 @@ local function inline(emit,callee,ins,pc,guards)
     emit(reg(ins[2]).."=tmp")
 end
 
--- Короткую пересылку заканчиваем в том же блоке. Для неполного кванта
--- и ошибки памяти действуют общие правила runtime.transfer
+-- Finish short transfers inline. Defer partial slices and memory faults to runtime.transfer.
 local function transfer(emit,ins,pc)
     local op=ins[1]
     local dst,src,n=reg(ins[2]),reg(ins[3]),reg(ins[4])
@@ -240,8 +239,7 @@ local function block(emit,f,first,tree,funcs,info)
     end
 end
 
--- Тысячи коротких трасс гостя вытесняют трассы хоста из кэша LuaJIT.
--- Разрешаем трассировку простых циклов записи и коротких обходов данных
+-- Tiny guest traces can evict host traces. Only trace simple writes and short walks over data.
 local function traceLoop(f,tree)
     if f.len<=96 and f.n<=16 and next(tree.ends) then
         local reads=0
@@ -301,8 +299,8 @@ local function dispatch(f,r,m,size,pc,left,cancall,ram)
     return f.parts[pc](f,r,m,size,pc,left,cancall,ram)
 end
 
--- В LuaJIT есть предел дальности перехода. Режем по границам блоков,
--- учитывая объём встраиваемых функций. Пересечение границы сохраняет pc.
+-- Split at block boundaries to stay within LuaJIT's jump range, including inlined code. Save pc
+-- across splits.
 local part_limit=192
 local function segments(f,funcs,checkpoint)
     local list,current,used = {},nil,0
@@ -325,7 +323,7 @@ local function segments(f,funcs,checkpoint)
             loops[to]=total-offsets[to]
         end
     end
-    -- Сохраняем короткие циклы целиком, даже если придётся начать часть раньше
+    -- Start a chunk early if it keeps a short loop together.
     for index,id in ipairs(f.blocks) do
         if checkpoint and index%64==0 then checkpoint("split") end
         local last,weight=f.finish[id],weights[id]
@@ -348,7 +346,7 @@ return function(f,funcs,info,checkpoint)
         local run=compile(part,info,funcs)
         if checkpoint then checkpoint("compile") end
         if not run then
-            -- Предел генератора не мешает исполнению корректного образа
+            -- A valid image can still run when code generation hits a limit.
             f.fast,f.parts=nil,nil
             info.fallback=info.fallback+1
             return

@@ -1,4 +1,4 @@
-"""Проверка направления зависимостей без запуска сборки и игры."""
+"""Check dependency direction without building the project."""
 
 import ast
 from graphlib import CycleError, TopologicalSorter

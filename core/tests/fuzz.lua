@@ -1,7 +1,7 @@
--- Свой воспроизводимый генератор, не меняет общее состояние math.random в игре.
+-- Keep fuzzing repeatable without disturbing the host's random sequence.
 return function(lab)
     local VM = lab.vm
-    -- В этом отдельном процессе покомандный эталон остаётся без JIT.
+    -- Run the reference interpreter without JIT in this process only.
     jit.off(lab.reference,true)
     local seed = 95129*lab.round+179
     local function random(n)

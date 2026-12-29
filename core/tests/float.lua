@@ -1,4 +1,4 @@
--- Независимый эталон IEEE 754 записан Python в команде numbers()
+-- numbers() in the Python fixture generator supplies independent IEEE 754 results.
 return function(lab)
     local vm=lab.vm
     local function fn(code,types)
@@ -57,8 +57,8 @@ return function(lab)
             assert(cpu:run(8)=="halt" and cpu:read(8,20)==wide..bits..wide,mode.." f32 "..i)
         end
     end
-    -- Фрагменты большого образа используют общие функции чтения и записи.
-    -- Сверяем границы блока, остановку внутри него и невыравненные адреса
+    -- The fragments share load and store routines. Exercise boundaries, mid-block stops and
+    -- unaligned addresses.
     local many=fn({{"iconst",2,-1234567},{"store32",2,1,1},{"load32",3,1,1},
         {"store16",3,1,5},{"load16",4,1,5},{"load16s",5,1,5},{"fvalue",6,2},
         {"fround",6,6},{"jmp",10},{"store32",4,1,7},{"store32",5,1,11},

@@ -1,5 +1,5 @@
--- Индекс пары задаёт номер команды. Список читает и компилятор
--- i,d,r - номера регистров, k,n - литералы, p,f - номер команды и функции
+-- The compiler also reads this table. Row indices are opcodes. i, d and r denote registers, k and
+-- n literals, p an instruction and f a function.
 local instructions = {
     {"iconst","ik"}, {"dconst","dn"}, {"mov","rr"},
     {"add","iii"}, {"sub","iii"}, {"mul","iii"}, {"div","iii"}, {"rem","iii"},
@@ -13,9 +13,9 @@ local instructions = {
     {"jmp","p"}, {"call","rfr"}, {"ret","r"}, {"out","i"},
     {"udiv","iii"}, {"urem","iii"}, {"mulh","iii"}, {"mulhu","iii"},
     {"calli","rirf"}, {"sys","iki"}, {"move","iii"}, {"fill","iii"},
-    -- С версии 3 читаем и пишем восемь байт IEEE 754. Тип адреса остаётся i32
+    -- Version 3 adds eight-byte IEEE 754 loads and stores. Addresses remain i32.
     {"loadf64","dik"}, {"storef64","dik"}, {"halt","i"}, {"trap","k"},
-    -- Версия 4. Число binary32 живёт в d, двоичное представление помещается в i
+    -- Version 4 keeps binary32 values in d registers and their raw bits in i registers.
     {"fround","dd"}, {"fbits","id"}, {"fvalue","di"},
     {"sin","dd"}, {"cos","dd"}, {"tan","dd"}, {"atan","dd"}, {"floor","dd"}, {"ceil","dd"},
     {"atan2","ddd"}, {"pow","ddd"}, {"capture","ii"}, {"unwind","ii"}

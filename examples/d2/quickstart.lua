@@ -1,4 +1,4 @@
--- Гость получает значение от приложения через порт 7 и возвращает квадрат
+-- Port 7 supplies the number to square.
 local root=(arg[0]:match("^(.*[/\\])") or "./").."../../"
 package.path=root.."core/?.lua;"..package.path
 local vm=require("d2").new()

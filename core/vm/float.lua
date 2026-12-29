@@ -1,4 +1,4 @@
--- Переносимый двоичный формат f64. Обе половины помещаются в целую часть числа Lua
+-- Each half of a binary64 value fits exactly in a Lua number.
 local floor,ldexp,frexp=math.floor,math.ldexp,math.frexp
 local M={}
 
@@ -31,7 +31,7 @@ function M.join(lo,hi)
     return x
 end
 
--- Весь диапазон проверяет исполнитель до первого обращения
+-- The caller checks the whole range before the first access.
 function M.store(m,addr,value)
     local lo,hi=M.split(value)
     for i=0,3 do
@@ -50,7 +50,7 @@ function M.load(m,addr)
     return M.join(lo,hi)
 end
 
--- Сдвиг к числу с шагом в один младший бит binary32 даёт округление к чётному
+-- Shift to a magnitude where one ULP equals the binary32 spacing to round ties to even.
 local abs,huge=math.abs,math.huge
 local scale,value,base={},{},{}
 for i=1,254 do
@@ -63,8 +63,8 @@ local overflow=ldexp(1,128)-ldexp(1,103)
 local log,min,max=math.log,math.min,math.max
 local normal,tinyBias=ldexp(1,-126),ldexp(1,-97)
 local function magnitude(x)
-    -- frexp разрывает трассу LuaJIT. Проверка по точной степени двух
-    -- исправляет возможную ошибку логарифма на самой границе
+    -- frexp breaks the LuaJIT trace. Compare with an exact power of two to correct log at the
+    -- boundary.
     local i=min(254,max(1,127+floor(log(x)*1.4426950408889634)))
     if x<base[i] then return max(1,i-1) end
     if x>=base[i]*2 then return min(254,i+1) end
@@ -73,9 +73,8 @@ end
 
 function M.round(x)
     local a=abs(x)
-    -- При k = a * 2^29 шаг binary64 равен шагу binary32 для a.
-    -- 3k и 2k кратны двум таким шагам, поэтому сдвиг не меняет чётность
-    -- при округлении середины. Для субнормальных чисел шаг постоянный
+    -- At k = a * 2^29, binary64 spacing equals binary32 spacing at a. Both 3k and 2k span an even
+    -- number of steps, preserving parity at ties. Subnormal spacing is constant.
     if a>=normal and a<overflow then
         local bias=x*1610612736-x*1073741824
         return (x+bias)-bias

@@ -1,5 +1,4 @@
--- Циклы ищем по обратным рёбрам. При пересечении интервалов или слишком
--- глубокой вложенности оставляем обычные переходы
+-- Back edges identify loops. For overlapping intervals or excessive nesting, keep explicit jumps.
 local branch = {blt=true,bge=true,beq=true,bne=true,bltu=true,bgeu=true}
 local function plan(f)
     local ends,closing,inside,children = {},{},{},{[0]={}}
@@ -33,8 +32,8 @@ local function plan(f)
     return {ends=ends,closing=closing,inside=inside,children=children}
 end
 
--- Попасть внутрь while извне напрямую нельзя. При возобновлении спускаемся
--- по дереву интервалов и сбрасываем pc перед первой выполняемой командой.
+-- Lua can't jump into a while loop. Resume by following the interval tree and clear pc before the
+-- first instruction.
 local function dispatch(emit,tree,scope)
     local nodes = tree.children[scope]
     if scope~=0 and #nodes>0 then emit("if pc>"..scope.." then") end
@@ -54,7 +53,7 @@ local function jump(tree,from,to)
     local current = tree.ends[from] and from or tree.inside[from]
     while current~=scope and current~=0 do current=tree.inside[current] end
     if current==scope then return "goto L"..to end
-    -- Боковой вход в другой цикл. Внешний диспетчер восстановит его путь.
+    -- The outer dispatcher reconstructs the path into the other loop.
     return "pc="..to.." goto stop"
 end
 

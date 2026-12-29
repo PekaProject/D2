@@ -2,7 +2,7 @@
 
 namespace d2cc {
 
-// Внутри функции i64 занимает пару виртуальных регистров. Порядок в памяти little-endian
+// An i64 occupies two virtual registers, low word first in memory.
 Pair Selector::wide(const llvm::Value* value) {
     if (!value->getType()->isIntegerTy(64)) throw std::runtime_error("Ожидался тип i64");
     if (auto* i = llvm::dyn_cast<llvm::ConstantInt>(value)) {
@@ -47,7 +47,7 @@ void Selector::wideShift(const llvm::BinaryOperator& ins, Pair result, Pair valu
     const bool sign = ins.getOpcode() == llvm::Instruction::AShr;
     const auto high = sign ? Op::op_sar : Op::op_shr;
     const auto highImm = sign ? Op::op_sari : Op::op_shri;
-    // Начинаем с половины, куда переходят биты из соседнего слова
+    // Update the half that still needs bits from the other half first.
     if (!left) {
         std::swap(value.lo, value.hi);
         std::swap(result.lo, result.hi);
@@ -60,7 +60,7 @@ void Selector::wideShift(const llvm::BinaryOperator& ins, Pair result, Pair valu
         out.emit(left ? Op::op_shl : high, {result.lo, value.lo, shift});
     };
     auto large = [&](Reg shift) {
-        // У сдвигов D2IR используются младшие 5 бит счётчика
+        // D2IR only reads the low five bits of the shift count.
         out.emit(left ? Op::op_shl : high, {result.hi, value.lo, shift});
         if (sign) out.emit(Op::op_sari, {result.lo, value.lo, 31});
         else out.emit(Op::op_iconst, {result.lo, 0});
@@ -131,7 +131,7 @@ void Selector::wideDivide(unsigned op, Pair result, Pair numerator, Pair divisor
         negateIfNegative(d, d.hi);
     }
 
-    // У коротких операндов используем одну инструкцию. Нулевой делитель обрабатывает VM
+    // Short operands fit in one instruction. The VM handles division by zero.
     const Label slow = out.label(), quick = out.label(), done = out.label();
     out.emit(Op::op_bne, {d.hi, zero, slow});
     out.emit(Op::op_beq, {d.lo, zero, quick});
@@ -141,7 +141,7 @@ void Selector::wideDivide(unsigned op, Pair result, Pair numerator, Pair divisor
     out.emit(Op::op_iconst, {result.hi, 0});
     out.emit(Op::op_jmp, {done});
 
-    // При длинном делении каждую итерацию переносим один бит из числителя в остаток
+    // Each step of long division shifts one bit from the dividend into the remainder.
     out.mark(slow);
     const Reg count = literal(64), bit = out.temp(), borrow = out.temp();
     const Label loop = out.label(), subtract = out.label(), next = out.label();

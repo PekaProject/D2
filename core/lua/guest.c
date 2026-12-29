@@ -1,4 +1,4 @@
-/* Переносимый профиль Lua 5.1. Исходный текст и расширения входят в образ гостя */
+/* The guest image includes the Lua source and its native bindings. */
 #include <stdio.h>
 #include "lua.h"
 #include "lauxlib.h"

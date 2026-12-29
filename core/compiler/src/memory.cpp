@@ -7,7 +7,7 @@ namespace d2cc {
 
 void Selector::reserveFrame(bool force) {
     std::vector<std::pair<Reg, uint32_t>> offsets;
-    // Все вложенные вызовы могут переиспользовать область результата i64 и аргументов
+    // Nested calls can share the i64 result and argument area.
     uint64_t size = info.outgoingBytes.lookup(&function);
     for (const auto& bb : function) {
         for (const auto& ins : bb) {
@@ -44,7 +44,7 @@ void Selector::reserveFrame(bool force) {
     const Reg top = out.temp();
     out.framePatch = out.code.size();
     out.emit(Op::op_addi, {top, frame, static_cast<int64_t>(size)});
-    // До изменения указателя проверяем последний байт кадра обычным доступом VM
+    // Touch the last byte through the VM before committing the new stack pointer.
     out.emit(Op::op_load8, {out.temp(), top, -1});
     out.emit(Op::op_store32, {top, zero, stackPointer});
     out.frameReady = out.code.size();
@@ -63,7 +63,7 @@ void Selector::dynamicAlloc(const llvm::AllocaInst& slot) {
     if (stride == 0) return;
     const Reg count = get(slot.getArraySize());
     const Label valid = out.label();
-    // Проверяем число элементов до умножения, иначе большой размер может превратиться в малый
+    // Check the count first. The product could wrap to a small size.
     out.emit(Op::op_bgeu, {literal(out.stackCapacity / stride), count, valid});
     out.emit(Op::op_load8, {out.temp(), zero, -1});
     out.mark(valid);
@@ -76,8 +76,7 @@ void Selector::dynamicAlloc(const llvm::AllocaInst& slot) {
     out.emit(Op::op_store32, {top, zero, stackPointer});
 }
 
-// Указатель со смещением потребляет единственная загрузка или запись.
-// Ограниченный диапазон исключает перенос через 2^32 в допустимую ОЗУ
+// Only fold a single-use offset when it can't wrap past 2^32 into guest RAM.
 bool Selector::displacement(const llvm::GetElementPtrInst& ins, int64_t& offset) const {
     if (!ins.hasOneUse() || ins.getPointerAddressSpace() || !ins.hasAllConstantIndices()) return false;
     auto* user = *ins.user_begin();

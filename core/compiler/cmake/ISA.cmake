@@ -1,4 +1,4 @@
-# Генерируем перечисление и схемы из одного источника вместе с VM
+# Use the VM's instruction table for both the enum and the operand layouts.
 set(isa_file "${CMAKE_CURRENT_SOURCE_DIR}/../vm/isa.lua")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${isa_file}")
 file(READ "${isa_file}" isa_source)

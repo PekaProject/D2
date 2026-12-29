@@ -1,6 +1,6 @@
 local runtime = require("vm.runtime")
 
--- При переданном адаптере памяти хосту не требуется FFI
+-- Hosts providing their own memory backend can run without FFI.
 local function new(memory)
     return runtime.new(memory or require("d2.memory"))
 end

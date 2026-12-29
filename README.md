@@ -1,24 +1,26 @@
-# D2
+<h1 align="center">D2</h1>
 
-Виртуальная машина на LuaJIT. Хост сам выбирает устройства, обрабатывает запросы гостя через порты и ограничивает число инструкций. Одну загруженную программу можно запустить несколько раз с разными данными.
+<p align="center">English · <a href="README.ru.md">Русский</a></p>
 
-Для первого запуска достаточно LuaJIT 2.1 с FFI.
+D2 is a virtual machine you can embed in a LuaJIT application. The guest runs until it returns, asks the host for something on a port, or uses up its instruction budget. You decide what to plug into each port.
+
+Try the [four-instruction example](examples/d2/quickstart.lua) with LuaJIT 2.1 and FFI.
 
 ```sh
 luajit examples/d2/quickstart.lua
 ```
 
-В примере программа получает число 12 от хоста и возвращает квадрат. В [описании VM](core/README.md) показано, как передать свои данные.
+The host sends `12` on port 7. The guest returns `144`.
 
-## Программа на C
+## Running a C program
 
-Понадобятся Python 3.10+, [Task](https://taskfile.dev/), CMake 3.20+, компилятор C++17, LLVM и Clang 21. Если CMake не видит LLVM, укажите каталог с LLVMConfig.cmake в LLVM_DIR.
+[guest.c](examples/d2/guest.c) reads a sensor and sets the power of a motor. [host.lua](examples/d2/host.lua) runs the same image twice with different readings. Each instance has its own memory.
 
 ```sh
 task cc -- examples/d2/guest.c -o build/guest.d2
 luajit examples/d2/host.lua build/guest.d2
 ```
 
-Хост передаёт показания двух датчиков. В соседнем файле [guest.lua](examples/d2/guest.lua) тот же расчёт на Lua.
+Building the [compiler](docs/D2CC.md) takes Python 3.10+, [Task](https://taskfile.dev/), CMake 3.20+, a C++17 compiler, LLVM and Clang 21. There's also a [Lua version](examples/d2/guest.lua) of the same program.
 
-[Компилятор](docs/D2CC.md) · [SDK для C и Lua](core/compiler/README.md) · [D2IR](docs/D2IR.md) · [Плата M1](https://github.com/PekaProject/Computer)
+[Embedding D2](core/README.md) · [SDK](core/compiler/README.md) · [D2IR](docs/D2IR.md) · [License](LICENSE)

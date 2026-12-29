@@ -9,7 +9,7 @@ static unsigned digit(int c) {
     return isalpha(c) ? (unsigned)(tolower(c) - 'a') + 10 : 36;
 }
 
-/* Число может быть ограничено шириной поля или концом ресурса без нулевого байта */
+/* A field width or the end of a resource can cut the number short without a trailing NUL. */
 static unsigned number(const char *s, size_t limit, size_t *used, unsigned base, int sign) {
     size_t i = 0;
     *used = 0;
