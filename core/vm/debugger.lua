@@ -56,7 +56,19 @@ function D.location(cpu,map,fid,pc)
     local f=assert(cpu.image.funcs[fid],"No such function")
     local ins=assert(f.code[pc],"No such instruction")
     local sym=map and map.functions[fid]
-    return {func=fid,pc=pc,name=sym and sym.name,source=sym and sym.source[pc],op=table.concat(ins," ")}
+    local result={func=fid,pc=pc,name=sym and sym.name,source=sym and sym.source[pc],op=table.concat(ins," ")}
+    local top=cpu.stack[cpu.depth]
+    if top.fid==fid and top.pc==pc then
+        local op,r=ins[1],top.r
+        local bits=op:match("^loadf?(%d+)") or op:match("^storef?(%d+)")
+        if bits then
+            result.access={address=r[ins[3]]+ins[4],size=tonumber(bits)/8,write=op:sub(1,1)=="s"}
+        elseif op=="move" or op=="fill" then
+            result.access={address=r[ins[2]],size=r[ins[4]],write=true,
+                           from=op=="move" and r[ins[3]] or nil}
+        end
+    end
+    return result
 end
 
 function D.inspect(cpu,map)

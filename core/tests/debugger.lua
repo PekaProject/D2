@@ -21,6 +21,8 @@ return function(lab)
         local s=D.inspect(cpu)
         assert(not s.bytes and s.stack[1].pc==1 and s.stack[1].resume==2)
         assert(s.stack[2].pc==4 and s.stack[2].regs[2]==65)
+        local access=s.stack[2].access
+        assert(access.address==0 and access.size==130 and access.write)
         assert(run(1)=="budget" and cpu.progress==64 and cpu:read(63,2)=="A\0")
         while run(1024)=="budget" do end
         local report=p:report()

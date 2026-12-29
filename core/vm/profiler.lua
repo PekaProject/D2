@@ -12,7 +12,8 @@ function Profile:begin(cpu,grant)
     if self.exact then return debugger.grant(cpu,grant) end
     -- Jitter the interval without touching the host's random sequence.
     self.seed=self.seed*16807%2147483647
-    return math.min(grant,2048+self.seed%4096)
+    local span=self.samples<32 and 1024 or 16384
+    return math.min(grant,span+self.seed%(span*2))
 end
 
 function Profile:finish(cpu,ms)
